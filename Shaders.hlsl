@@ -264,46 +264,45 @@ float4 PS_UI(VS_SPRITE_TEXTURED_OUTPUT input) : SV_TARGET
 	return gtxtUITexture.Sample(gssWrap, input.uv);
 }
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// Billboard Shaders
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+//billboard shader
 
 Texture2D gtxtBillboard : register(t17); // 단일 텍스처로 변경
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// VS_INPUT: 애플리케이션에서 정점 하나의 정보를 받습니다.
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+//VS_BILLBOARD_INPUT
 struct VS_BILLBOARD_INPUT
 {
-	float3 position : POSITION; // 빌보드가 생성될 월드 공간의 위치
+    float3 position : POSITION; // 빌보드가 생성될 월드 공간의 위치
+    float2 size : SIZE; // 빌보드 크기
+    uint type : TYPE; // 빌보드 타입
 };
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// GS_INPUT: Vertex Shader에서 넘어온 정보를 받습니다.
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+//GS_BILLBOARD_INPUT
 struct GS_BILLBOARD_INPUT
 {
-	float3 position : POSITION; // VS에서 전달된 월드 공간 위치
+    float3 position : POSITION; // VS에서 전달된 월드 공간 위치
+    float2 size : SIZE; // VS에서 전달된 크기
+    uint type : TYPE; // VS에서 전달된 타입
 };
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// PS_INPUT: Geometry Shader에서 생성된 정점 정보를 받습니다.
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+//PS_BILLBOARD_INPUT
 struct PS_BILLBOARD_INPUT
 {
 	float4 position : SV_POSITION; // 최종 클립 공간 위치
 	float2 uv : TEXCOORD;       // 텍스처 UV 좌표
 };
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// Vertex Shader: 입력된 정점 데이터를 Geometry Shader로 그대로 전달합니다.
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+//Vertex Shader: 빌보드의 월드 위치를 그대로 전달합니다.
 GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 {
-	GS_BILLBOARD_INPUT output;
-	output.position = input.position; // 월드 위치를 그대로 전달
-	return output;
+    GS_BILLBOARD_INPUT output;
+    output.position = input.position;
+    output.size = input.size; // 추가
+    output.type = input.type; // 추가
+    return output;
 }
+
 
 //-------------------------------------------------------------------------------------------------------------------------------------------------
 // Geometry Shader: 정점 하나를 입력받아 카메라를 향하는 사각형(Triangle Strip)을 생성합니다.
@@ -312,10 +311,10 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
     // 빌보드의 크기 (가로, 세로)
-	float2 size = float2(2.0f, 2.0f); // 이 값은 C++에서 상수 버퍼로 넘겨주는 것이 더 유연합니다.
+    float2 size = input[0].size;
 
     // 카메라의 Up 벡터와 Right 벡터를 뷰 역행렬에서 추출
-    // gmtxInverseView는 cbCameraInfo에 정의되어 있습니다.
+    // gmtxInverseView는 cbCameraInfo에 정의됨
 	float3 up = normalize(gmtxInverseView._21_22_23);
 	float3 right = normalize(gmtxInverseView._11_12_13);
 
@@ -358,7 +357,7 @@ float4 PSBillboard(PS_BILLBOARD_INPUT input) : SV_TARGET
 {
 	float4 color = gtxtBillboard.Sample(gssWrap, input.uv); // gssWrap (s0) 샘플러 재사용
     
-    // 알파 값이 0.1보다 작으면 픽셀을 그리지 않음 (Alpha Test)
+	// Alpha Test
 	clip(color.a - 0.1f);
 	
 	return color;

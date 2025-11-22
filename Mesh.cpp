@@ -770,3 +770,158 @@ void CPointMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
 	pd3dCommandList->IASetVertexBuffers(m_nSlot, 1, &m_d3dPositionBufferView);
 	pd3dCommandList->DrawInstanced(m_nVertices, 1, m_nOffset, 0);
 }
+
+// Billboard Mesh Implementation
+CBillboardMesh::CBillboardMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, int nBillboards) : CMesh(pd3dDevice, pd3dCommandList)
+{
+	m_nVertices = nBillboards;
+	m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_POINTLIST;
+
+	// 빌보드 버텍스 배열 생성
+	m_pBillboardVertices = new BillboardVertex[m_nVertices];
+
+	// 초기화
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		m_pBillboardVertices[i].position = XMFLOAT3(0.0f, 0.0f, 0.0f);
+		m_pBillboardVertices[i].size = XMFLOAT2(1.0f, 1.0f);
+		m_pBillboardVertices[i].type = 0;
+	}
+
+	// Position 버퍼 생성
+	XMFLOAT3* pPositions = new XMFLOAT3[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pPositions[i] = m_pBillboardVertices[i].position;
+	}
+
+	m_pd3dPositionBuffer = ::CreateBufferResource(pd3dDevice, pd3dCommandList, pPositions, sizeof(XMFLOAT3) * m_nVertices, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, &m_pd3dPositionUploadBuffer);
+	m_d3dPositionBufferView.BufferLocation = m_pd3dPositionBuffer->GetGPUVirtualAddress();
+	m_d3dPositionBufferView.StrideInBytes = sizeof(XMFLOAT3);
+	m_d3dPositionBufferView.SizeInBytes = sizeof(XMFLOAT3) * m_nVertices;
+
+	// Size 버퍼 생성
+	XMFLOAT2* pSizes = new XMFLOAT2[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pSizes[i] = m_pBillboardVertices[i].size;
+	}
+
+	m_pd3dSizeBuffer = ::CreateBufferResource(pd3dDevice, pd3dCommandList, pSizes, sizeof(XMFLOAT2) * m_nVertices, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, &m_pd3dSizeUploadBuffer);
+	m_d3dSizeBufferView.BufferLocation = m_pd3dSizeBuffer->GetGPUVirtualAddress();
+	m_d3dSizeBufferView.StrideInBytes = sizeof(XMFLOAT2);
+	m_d3dSizeBufferView.SizeInBytes = sizeof(XMFLOAT2) * m_nVertices;
+
+	// Type 버퍼 생성
+	UINT* pTypes = new UINT[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pTypes[i] = m_pBillboardVertices[i].type;
+	}
+
+	m_pd3dTypeBuffer = ::CreateBufferResource(pd3dDevice, pd3dCommandList, pTypes, sizeof(UINT) * m_nVertices, D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, &m_pd3dTypeUploadBuffer);
+	m_d3dTypeBufferView.BufferLocation = m_pd3dTypeBuffer->GetGPUVirtualAddress();
+	m_d3dTypeBufferView.StrideInBytes = sizeof(UINT);
+	m_d3dTypeBufferView.SizeInBytes = sizeof(UINT) * m_nVertices;
+
+	// 메모리 해제
+	delete[] pPositions;
+	delete[] pSizes;
+	delete[] pTypes;
+}
+
+CBillboardMesh::~CBillboardMesh()
+{
+	if (m_pBillboardVertices) delete[] m_pBillboardVertices;
+	if (m_pd3dSizeBuffer) m_pd3dSizeBuffer->Release();
+	if (m_pd3dTypeBuffer) m_pd3dTypeBuffer->Release();
+}
+
+void CBillboardMesh::SetBillboardData(int nIndex, XMFLOAT3 position, XMFLOAT2 size, UINT type)
+{
+	if (nIndex >= 0 && nIndex < m_nVertices)
+	{
+		m_pBillboardVertices[nIndex].position = position;
+		m_pBillboardVertices[nIndex].size = size;
+		m_pBillboardVertices[nIndex].type = type;
+	}
+}
+
+void CBillboardMesh::SetVertexCount(int nCount)
+{
+	m_nVertices = nCount;
+}
+
+void CBillboardMesh::UpdateBillboardBuffer(ID3D12GraphicsCommandList* pd3dCommandList)
+{
+	// Position 버퍼 업데이트
+	XMFLOAT3* pPositions = new XMFLOAT3[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pPositions[i] = m_pBillboardVertices[i].position;
+	}
+
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dPositionBuffer, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST);
+
+	D3D12_RANGE d3dReadRange = { 0, 0 };
+	UINT8* pBufferDataBegin = NULL;
+	m_pd3dPositionUploadBuffer->Map(0, &d3dReadRange, (void**)&pBufferDataBegin);
+	memcpy(pBufferDataBegin, pPositions, sizeof(XMFLOAT3) * m_nVertices);
+	m_pd3dPositionUploadBuffer->Unmap(0, NULL);
+
+	pd3dCommandList->CopyResource(m_pd3dPositionBuffer, m_pd3dPositionUploadBuffer);
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dPositionBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+
+	// Size 버퍼 업데이트
+	XMFLOAT2* pSizes = new XMFLOAT2[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pSizes[i] = m_pBillboardVertices[i].size;
+	}
+
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dSizeBuffer, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST);
+	m_pd3dSizeUploadBuffer->Map(0, &d3dReadRange, (void**)&pBufferDataBegin);
+	memcpy(pBufferDataBegin, pSizes, sizeof(XMFLOAT2) * m_nVertices);
+	m_pd3dSizeUploadBuffer->Unmap(0, NULL);
+	pd3dCommandList->CopyResource(m_pd3dSizeBuffer, m_pd3dSizeUploadBuffer);
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dSizeBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+
+	// Type 버퍼 업데이트
+	UINT* pTypes = new UINT[m_nVertices];
+	for (int i = 0; i < m_nVertices; i++)
+	{
+		pTypes[i] = m_pBillboardVertices[i].type;
+	}
+
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dTypeBuffer, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, D3D12_RESOURCE_STATE_COPY_DEST);
+	m_pd3dTypeUploadBuffer->Map(0, &d3dReadRange, (void**)&pBufferDataBegin);
+	memcpy(pBufferDataBegin, pTypes, sizeof(UINT) * m_nVertices);
+	m_pd3dTypeUploadBuffer->Unmap(0, NULL);
+	pd3dCommandList->CopyResource(m_pd3dTypeBuffer, m_pd3dTypeUploadBuffer);
+	::SynchronizeResourceTransition(pd3dCommandList, m_pd3dTypeBuffer, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
+
+	delete[] pPositions;
+	delete[] pSizes;
+	delete[] pTypes;
+}
+
+void CBillboardMesh::ReleaseUploadBuffers()
+{
+	CMesh::ReleaseUploadBuffers();
+
+	if (m_pd3dSizeUploadBuffer) m_pd3dSizeUploadBuffer->Release();
+	m_pd3dSizeUploadBuffer = NULL;
+
+	if (m_pd3dTypeUploadBuffer) m_pd3dTypeUploadBuffer->Release();
+	m_pd3dTypeUploadBuffer = NULL;
+}
+
+void CBillboardMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
+{
+	pd3dCommandList->IASetPrimitiveTopology(m_d3dPrimitiveTopology);
+
+	D3D12_VERTEX_BUFFER_VIEW pVertexBufferViews[3] = { m_d3dPositionBufferView, m_d3dSizeBufferView, m_d3dTypeBufferView };
+	pd3dCommandList->IASetVertexBuffers(m_nSlot, 3, pVertexBufferViews);
+
+	pd3dCommandList->DrawInstanced(m_nVertices, 1, m_nOffset, 0);
+}

@@ -227,3 +227,36 @@ public:
 
 	virtual void Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet);
 };
+// Billboard Mesh for Geometry Shader
+struct BillboardVertex
+{
+	XMFLOAT3 position;    // ºôº¸µå Áß½É À§Ä¡
+	XMFLOAT2 size;        // ºôº¸µå Å©±â (width, height)
+	UINT type;            // ºôº¸µå Å¸ÀÔ (0: ÀÜµð, 1: ²É, 2: ³ª¹«)
+};
+
+class CBillboardMesh : public CMesh
+{
+public:
+	CBillboardMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, int nBillboards = 1000);
+	virtual ~CBillboardMesh();
+
+protected:
+	BillboardVertex* m_pBillboardVertices = NULL;
+
+	ID3D12Resource* m_pd3dSizeBuffer = NULL;
+	ID3D12Resource* m_pd3dSizeUploadBuffer = NULL;
+	D3D12_VERTEX_BUFFER_VIEW m_d3dSizeBufferView;
+
+	ID3D12Resource* m_pd3dTypeBuffer = NULL;
+	ID3D12Resource* m_pd3dTypeUploadBuffer = NULL;
+	D3D12_VERTEX_BUFFER_VIEW m_d3dTypeBufferView;
+
+public:
+	void SetBillboardData(int nIndex, XMFLOAT3 position, XMFLOAT2 size, UINT type);
+	void UpdateBillboardBuffer(ID3D12GraphicsCommandList* pd3dCommandList);
+	void SetVertexCount(int nCount);
+
+	virtual void ReleaseUploadBuffers();
+	virtual void Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet = 0);
+};

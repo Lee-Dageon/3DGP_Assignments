@@ -6,15 +6,14 @@ CScreenQuadMesh::CScreenQuadMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommand
 	m_nVertices = 4;
 	m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
 
-	// NDC(Normalized Device Coordinates) 공간의 정점 위치를 정의한다 (-1~1)
-	// 이렇게 하면 뷰/투영 행렬을 단위행렬로 설정 시 화면을 꽉 채우게 된다.
+	// NDC 공간 정점 위치 설정
 	m_pxmf3Positions = new XMFLOAT3[m_nVertices];
 	m_pxmf3Positions[0] = XMFLOAT3(-1.0f, 1.0f, 0.0f);
 	m_pxmf3Positions[1] = XMFLOAT3(1.0f, 1.0f, 0.0f);
 	m_pxmf3Positions[2] = XMFLOAT3(1.0f, -1.0f, 0.0f);
 	m_pxmf3Positions[3] = XMFLOAT3(-1.0f, -1.0f, 0.0f);
 
-	// 텍스처 UV 좌표를 정의합니다.
+	// 텍스처 UV 좌표 정의
 	m_pxmf2TextureCoords0 = new XMFLOAT2[m_nVertices];
 	m_pxmf2TextureCoords0[0] = XMFLOAT2(0.0f, 0.0f);
 	m_pxmf2TextureCoords0[1] = XMFLOAT2(1.0f, 0.0f);
@@ -64,7 +63,7 @@ void CScreenQuadMesh::ReleaseUploadBuffers()
 void CScreenQuadMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
 {
 	pd3dCommandList->IASetPrimitiveTopology(m_d3dPrimitiveTopology);
-	// 위치와 텍스처 좌표, 2개의 정점 버퍼를 설정합니다.
+	// 위치와 텍스처 좌표, 정점 버퍼 2개 설정
 	D3D12_VERTEX_BUFFER_VIEW pVertexBufferViews[2] = { m_d3dPositionBufferView, m_d3dTextureCoord0BufferView };
 	pd3dCommandList->IASetVertexBuffers(0, 2, pVertexBufferViews);
 	// 인덱스 버퍼를 설정하고 인덱스 기반으로 렌더링합니다.
