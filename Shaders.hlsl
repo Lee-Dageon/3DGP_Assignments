@@ -274,16 +274,16 @@ Texture2D gtxtBillboard : register(t17); // 단일 텍스처로 변경
 struct VS_BILLBOARD_INPUT
 {
     float3 position : POSITION; // 빌보드가 생성될 월드 공간의 위치
-    float2 size : SIZE; // 빌보드 크기
-    uint type : TYPE; // 빌보드 타입
+//    float2 size : SIZE; // 빌보드 크기
+//    uint type : TYPE; // 빌보드 타입
 };
 
 //GS_BILLBOARD_INPUT
 struct GS_BILLBOARD_INPUT
 {
     float3 position : POSITION; // VS에서 전달된 월드 공간 위치
-    float2 size : SIZE; // VS에서 전달된 크기
-    uint type : TYPE; // VS에서 전달된 타입
+    //float2 size : SIZE; // VS에서 전달된 크기
+    //uint type : TYPE; // VS에서 전달된 타입
 };
 
 //PS_BILLBOARD_INPUT
@@ -298,8 +298,8 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 {
     GS_BILLBOARD_INPUT output;
     output.position = input.position;
-    output.size = input.size; // 추가
-    output.type = input.type; // 추가
+    //output.size = input.size; // 추가
+    //output.type = input.type; // 추가
     return output;
 }
 
@@ -311,7 +311,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
     // 빌보드의 크기 (가로, 세로)
-    float2 size = input[0].size;
+    float2 size = float2(2.0f, 2.0f);
 
     // 카메라의 Up 벡터와 Right 벡터를 뷰 역행렬에서 추출
     // gmtxInverseView는 cbCameraInfo에 정의됨
