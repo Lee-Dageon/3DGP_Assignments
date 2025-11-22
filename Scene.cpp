@@ -228,9 +228,9 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	CScreenQuadMesh* pScreenQuadMesh = new CScreenQuadMesh(pd3dDevice, pd3dCommandList);
 	m_pMainMenuObject->SetMesh(0, pScreenQuadMesh);
 
-	// 1 Texture, 2D Resource, 0 Samplers (Static Sampler 사용), 1 루트 파라미터
+	// 1 Texture, 0 Samplers (Static Sampler), 1 Root Parameter
 	CTexture* pMainMenuTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
-	pMainMenuTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"SkyBox/g2000title-147.dds", RESOURCE_TEXTURE2D, 0);
+	pMainMenuTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/StartImage.dds", RESOURCE_TEXTURE2D, 0);
 	// SRV for Main Menu Texture
 	CScene::CreateShaderResourceView(pd3dDevice, pMainMenuTexture, 0);
 	pMainMenuTexture->SetRootParameterIndex(0, 0); // CUIShader의 루트 시그니처에서 텍스처는 0번 파라미터임
