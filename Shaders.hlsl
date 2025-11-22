@@ -378,7 +378,7 @@ struct VS_WATER_OUTPUT
     float3 positionW : POSITION;
 };
 
-// 물 Vertex Shader (자연스러운 파도 효과)
+// 물 Vertex Shader (텍스처 이동 효과 + 타일링 포함)
 VS_WATER_OUTPUT VSWater(VS_WATER_INPUT input)
 {
     VS_WATER_OUTPUT output;
@@ -386,27 +386,17 @@ VS_WATER_OUTPUT VSWater(VS_WATER_INPUT input)
     output.positionW = (float3) mul(float4(input.position, 1.0f), gmtxGameObject);
     output.position = mul(mul(float4(output.positionW, 1.0f), gmtxView), gmtxProjection);
 	
-	// 타일링
-    float fTileScale = 80.0f;
+	// 타일링: UV 좌표를 곱해서 텍스처를 반복
+	// 값이 클수록 더 많이 반복됨 (예: 10.0 = 10x10 타일)
+    float fTileScale = 80.0f; // 타일링 배수 (원하는 만큼 조정 가능)
     float2 tiledUV = input.uv * fTileScale;
 	
-	// 파도 효과: 위치에 따라 다른 파도 패턴
-	// 여러 주파수와 방향의 파도를 조합
-    float2 wave1 = float2(
-		sin(gfTime * 0.5f + tiledUV.x * 0.1f + tiledUV.y * 0.05f) * 0.6f,
-		cos(gfTime * 0.4f + tiledUV.y * 0.1f - tiledUV.x * 0.05f) * 0.6f
-	);
+	// 시간에 따라 UV 이동 (물 효과)
+    float2 uvOffset1 = float2(gfTime * 0.1f, gfTime * 0.05f); // 느린 대각선 이동
+    float2 uvOffset2 = float2(gfTime * 0.15f, -gfTime * 0.08f); // 빠른 반대 방향 이동
 	
-    float2 wave2 = float2(
-		cos(gfTime * 0.3f + (tiledUV.x + tiledUV.y) * 0.08f) * 0.4f,
-		sin(gfTime * 0.35f + (tiledUV.x - tiledUV.y) * 0.08f) * 0.4f
-	);
-	
-	// 기본 이동 (약하게)
-    float2 baseOffset = float2(gfTime * 0.08f, gfTime * 0.04f) * 0.2f;
-	
-	// 모든 효과 합성
-    output.uv = tiledUV + baseOffset + wave1 + wave2 * 0.7f;
+	// 타일링된 UV에 오프셋 적용
+    output.uv = tiledUV + uvOffset1 + uvOffset2 * 0.5f;
 	
     return output;
 }

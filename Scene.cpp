@@ -260,7 +260,7 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	m_ppBillboardObjects = new CGameObject*[m_nBillboardObjects];
 	
 	XMFLOAT3 playerInitialPos = XMFLOAT3(920.0f, 745.0f, 1270.0f); 
-	float generationRadius = 200.0f;
+	float generationRadius = 1000.0f;
 
 	// 랜덤 빌보드 위치 생성
 	for (int i = 0; i < nBillboardsToGenerate; ++i)
