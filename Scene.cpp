@@ -7,6 +7,7 @@
 #include "GameFramework.h"
 #include "FullScreenMesh.h"
 #include "Shader.h"
+#include "WaterShader.h"
 
 CDescriptorHeap* CScene::m_pDescriptorHeap = NULL;
 
@@ -228,7 +229,7 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	CScreenQuadMesh* pScreenQuadMesh = new CScreenQuadMesh(pd3dDevice, pd3dCommandList);
 	m_pMainMenuObject->SetMesh(0, pScreenQuadMesh);
 
-	// 1 Texture, 0 Samplers (Static Sampler), 1 Root Parameter
+	// 1 Texture, 0 Static Sampler, 1 Root Parameter
 	CTexture* pMainMenuTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
 	pMainMenuTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/StartImage.dds", RESOURCE_TEXTURE2D, 0);
 	// SRV for Main Menu Texture
@@ -277,6 +278,33 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	}
 
 	CreateShaderVariables(pd3dDevice, pd3dCommandList);
+
+	/////////////////////// 호수 생성 코드 ///////////////////////
+	// 호수 생성
+	m_pWater = new CGameObject(1, 1);
+	
+	// 호수 메시 생성 (평면)
+	float fLakeSize = 50000.0f;  // 호수 크기
+	float fLakeY = 450.0f;  // 호수 높이 (지형 높이에 맞춰 조정)
+	CTexturedRectMesh* pWaterMesh = new CTexturedRectMesh(pd3dDevice, pd3dCommandList, fLakeSize, 0.0f, fLakeSize, 0.0f, fLakeY, 0.0f);
+	m_pWater->SetMesh(0, pWaterMesh);
+	
+	// 물 셰이더 생성
+	m_pWaterShader = new CWaterShader();
+	m_pWaterShader->AddRef();
+	m_pWaterShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
+	
+	// 물 텍스처 로드
+	m_pWaterTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
+	m_pWaterTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Image/Water_Detail_Texture_0.dds", RESOURCE_TEXTURE2D, 0);
+	CScene::CreateShaderResourceView(pd3dDevice, m_pWaterTexture, 0);
+	m_pWaterTexture->SetRootParameterIndex(0, 13); // t18 사용 (Root Signature에 추가 필요)
+	
+	// 머티리얼 설정
+	CMaterial* pWaterMaterial = new CMaterial();
+	pWaterMaterial->SetShader(m_pWaterShader);
+	pWaterMaterial->SetTexture(m_pWaterTexture);
+	m_pWater->SetMaterial(0, pWaterMaterial);
 }
 
 void CScene::ReleaseObjects()
@@ -304,6 +332,19 @@ void CScene::ReleaseObjects()
 	if (m_pTerrain) delete m_pTerrain;
 	if (m_pSkyBox) delete m_pSkyBox;
 
+	// Water Object Release
+	// 주의: m_pWater->Release()가 내부적으로 CMaterial을 해제하면서
+	// m_pWaterShader와 m_pWaterTexture도 해제하므로 중복 해제하지 않음
+	if (m_pWater)
+	{
+		m_pWater->Release();
+		m_pWater = NULL;
+	}
+
+	// 이미 해제되었으므로 NULL로만 설정
+	m_pWaterShader = NULL;
+	m_pWaterTexture = NULL;
+
 	if (m_ppBillboardObjects) // Release CBillboardObjects first
 	{
 		for (int i = 0; i < m_nBillboardObjects; i++) if (m_ppBillboardObjects[i]) m_ppBillboardObjects[i]->Release();
@@ -318,6 +359,7 @@ void CScene::ReleaseObjects()
 
 	if (m_pLights) delete[] m_pLights;
 
+
 	// Release Descriptor Heap Finally
 	if (m_pDescriptorHeap) delete m_pDescriptorHeap;
 }
@@ -326,7 +368,7 @@ ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevic
 {
 	ID3D12RootSignature *pd3dGraphicsRootSignature = NULL;
 
-	D3D12_DESCRIPTOR_RANGE pd3dDescriptorRanges[10];
+	D3D12_DESCRIPTOR_RANGE pd3dDescriptorRanges[11];
 
 	pd3dDescriptorRanges[0].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 	pd3dDescriptorRanges[0].NumDescriptors = 1;
@@ -388,7 +430,14 @@ ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevic
 	pd3dDescriptorRanges[9].RegisterSpace = 0;
 	pd3dDescriptorRanges[9].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-	D3D12_ROOT_PARAMETER pd3dRootParameters[13];
+	// 물 텍스처 추가
+	pd3dDescriptorRanges[10].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+	pd3dDescriptorRanges[10].NumDescriptors = 1;
+	pd3dDescriptorRanges[10].BaseShaderRegister = 18; //t18: gtxtWaterTexture
+	pd3dDescriptorRanges[10].RegisterSpace = 0;
+	pd3dDescriptorRanges[10].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+	
+	D3D12_ROOT_PARAMETER pd3dRootParameters[14];
 
 	pd3dRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	pd3dRootParameters[0].Descriptor.ShaderRegister = 1; //Camera
@@ -455,6 +504,12 @@ ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevic
 	pd3dRootParameters[12].DescriptorTable.NumDescriptorRanges = 1;
 	pd3dRootParameters[12].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[9]);
 	pd3dRootParameters[12].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+	// 물 텍스처 파라미터 추가
+	pd3dRootParameters[13].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+	pd3dRootParameters[13].DescriptorTable.NumDescriptorRanges = 1;
+	pd3dRootParameters[13].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[10]);
+	pd3dRootParameters[13].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
 	D3D12_STATIC_SAMPLER_DESC pd3dSamplerDescs[2];
 
@@ -585,6 +640,14 @@ void CScene::AnimateObjects(float fTimeElapsed)
 		m_pLights[1].m_xmf3Position = m_pPlayer->GetPosition();
 		m_pLights[1].m_xmf3Direction = m_pPlayer->GetLookVector();
 	}
+
+	m_fTime += fTimeElapsed;  // 시간 누적
+
+	// 물 셰이더에 시간 전달
+	if (m_pWaterShader)
+	{
+		m_pWaterShader->SetTime(m_fTime);
+	}
 }
 
 void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
@@ -630,6 +693,26 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 
 		// 플레이어를 렌더링
 		if (m_pPlayer) m_pPlayer->Render(pd3dCommandList, pCamera);
+
+
+		// 호수 렌더링 (지형 다음, 반투명 객체 전에)
+		if (m_pWater)
+		{
+			// 시간을 상수 버퍼에 전달
+			// cbGameObjectInfo: matrix(16) + MATERIAL(4) + uint(1) = 21개 float
+			// packoffset(c9.x)는 9번째 float = 36번째 32비트 값 (0-based: 36)
+			float fTime = m_fTime;
+			pd3dCommandList->SetGraphicsRoot32BitConstants(1, 1, &fTime, 36);
+
+			// 텍스처 바인딩
+			if (m_pWaterTexture)
+			{
+				m_pWaterTexture->UpdateShaderVariables(pd3dCommandList);
+			}
+
+			m_pWater->Render(pd3dCommandList, pCamera);
+		}
+
 
 		// 빌보드를 렌더링 (반투명 객체 마지막 렌더링)
 		for (int i = 0; i < m_nBillboardObjects; i++)

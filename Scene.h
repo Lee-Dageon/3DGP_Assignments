@@ -8,7 +8,9 @@
 #include "Player.h"
 #include "BillboardShader.h"
 #include "Mesh.h"
-#include "BillboardObject.h" // Added for CBillboardObject
+#include "BillboardObject.h"
+#include "WaterShader.h"
+
 
 #define MAX_LIGHTS			16 
 
@@ -129,6 +131,12 @@ protected:
 
 	ID3D12Resource						*m_pd3dcbLights = NULL;
 	LIGHTS								*m_pcbMappedLights = NULL;
+
+protected:
+	CGameObject* m_pWater = NULL;  // 호수 오브젝트
+	CWaterShader* m_pWaterShader = NULL;  // 물 셰이더
+	CTexture* m_pWaterTexture = NULL;  // 물 텍스처
+	float m_fTime = 0.0f;  // 시간 누적
 
 public:
 	static CDescriptorHeap*				m_pDescriptorHeap;

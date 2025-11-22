@@ -19,6 +19,7 @@ cbuffer cbGameObjectInfo : register(b2)
 	matrix					gmtxGameObject : packoffset(c0);
 	MATERIAL				gMaterial : packoffset(c4);
 	uint					gnTexturesMask : packoffset(c8);
+    float gfTime : packoffset(c9.x); // 시간 추가
 };
 
 #include "Light.hlsl"
@@ -304,9 +305,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 }
 
 
-//-------------------------------------------------------------------------------------------------------------------------------------------------
-// Geometry Shader: 정점 하나를 입력받아 카메라를 향하는 사각형(Triangle Strip)을 생성합니다.
-//-------------------------------------------------------------------------------------------------------------------------------------------------
+//Geometry Shader
 [maxvertexcount(4)]
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
@@ -361,4 +360,53 @@ float4 PSBillboard(PS_BILLBOARD_INPUT input) : SV_TARGET
 	clip(color.a - 0.1f);
 	
 	return color;
+}
+
+// 물 셰이더
+Texture2D gtxtWaterTexture : register(t18); // 물 텍스처
+
+struct VS_WATER_INPUT
+{
+    float3 position : POSITION;
+    float2 uv : TEXCOORD;
+};
+
+struct VS_WATER_OUTPUT
+{
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD;
+    float3 positionW : POSITION;
+};
+
+// 물 Vertex Shader (텍스처 이동 효과 포함)
+VS_WATER_OUTPUT VSWater(VS_WATER_INPUT input)
+{
+    VS_WATER_OUTPUT output;
+	
+    output.positionW = (float3) mul(float4(input.position, 1.0f), gmtxGameObject);
+    output.position = mul(mul(float4(output.positionW, 1.0f), gmtxView), gmtxProjection);
+	
+	// 시간에 따라 UV 이동 (물 효과)
+    float2 uvOffset1 = float2(gfTime * 0.1f, gfTime * 0.05f); // 느린 대각선 이동
+    float2 uvOffset2 = float2(gfTime * 0.15f, -gfTime * 0.08f); // 빠른 반대 방향 이동
+	
+	// 두 개의 UV 오프셋을 겹쳐서 더 자연스러운 물결 효과
+    output.uv = input.uv + uvOffset1 + uvOffset2 * 0.5f;
+	
+    return output;
+}
+
+// 물 Pixel Shader (간단 버전)
+float4 PSWater(VS_WATER_OUTPUT input) : SV_TARGET
+{
+	// 물 텍스처 샘플링
+    float4 cWaterColor = gtxtWaterTexture.Sample(gssWrap, input.uv);
+	
+	// 물 느낌을 위해 약간의 파란색 틴트 추가
+    cWaterColor.rgb = lerp(cWaterColor.rgb, float3(0.3f, 0.5f, 0.8f), 0.3f);
+	
+	// 알파 값 조정 (반투명 효과)
+    cWaterColor.a = 0.7f;
+	
+    return cWaterColor;
 }

@@ -3,7 +3,7 @@
 #include "Mesh.h"
 
 CBillboardObject::CBillboardObject(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, ID3D12RootSignature* pd3dGraphicsRootSignature, XMFLOAT3 xmf3Position, CShader* pShader, CTexture* pTexture)
-    : CGameObject(1, 1) // 1 mesh, 1 material
+    : CGameObject(1, 1) // 메시 1, 오브젝트 1
 {
     // Create a CPointMesh for the billboard
     XMFLOAT3* pxmf3Positions = new XMFLOAT3[1];
@@ -31,10 +31,12 @@ CBillboardObject::~CBillboardObject()
 
 void CBillboardObject::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
 {
-    XMFLOAT3 pos = GetPosition();
-    WCHAR debugMessage[256];
-    swprintf_s(debugMessage, L"Rendering BillboardObject at X: %.2f, Y: %.2f, Z: %.2f\n", pos.x, pos.y, pos.z);
-    OutputDebugString(debugMessage);
+    //디버깅
+    //XMFLOAT3 pos = GetPosition();
+    //WCHAR debugMessage[256];
+    //swprintf_s(debugMessage, 
+    //    L"Billboard X: %.2f, Y: %.2f, Z: %.2f\n", pos.x, pos.y, pos.z);
+    //OutputDebugString(debugMessage);
 
     CGameObject::Render(pd3dCommandList, pCamera);
 }
