@@ -414,6 +414,12 @@ void CGameFramework::BuildObjects()
 	m_pCamera = m_pPlayer->GetCamera();
 
 	m_pd3dCommandList->Close();
+
+	// 플레이어 생성하는 곳에서:
+	m_pPlayer->SetMaxVelocityXZ(60.0f);
+	m_pPlayer->SetMaxVelocityY(40.0f);
+	m_pPlayer->SetFriction(50.0f);	// 마찰
+
 	ID3D12CommandList *ppd3dCommandLists[] = { m_pd3dCommandList };
 	m_pd3dCommandQueue->ExecuteCommandLists(1, ppd3dCommandLists);
 
