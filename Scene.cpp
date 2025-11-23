@@ -192,7 +192,7 @@ void CScene::BuildDefaultLightsAndMaterials()
 	m_pLights[3].m_fTheta = (float)cos(XMConvertToRadians(30.0f));
 }
 
-void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList)
+void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
 {
 	m_pd3dGraphicsRootSignature = CreateGraphicsRootSignature(pd3dDevice);
 
@@ -204,7 +204,7 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 
 	// 셰이더 배열 크기를 3으로 늘림 (Object + UI + Billboard)
 	m_nShaders = 3;
-	m_ppShaders = new CShader*[m_nShaders];
+	m_ppShaders = new CShader * [m_nShaders];
 
 	CObjectsShader* pObjectsShader = new CObjectsShader();
 	pObjectsShader->AddRef(); // 셰이더의 참조 횟수를 1로 만듦
@@ -242,6 +242,15 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 
 	m_pMainMenuObject->SetMaterial(0, pMainMenuMaterial);
 
+	// Scene.cpp의 BuildObjects 함수에서, 빌보드 생성 전에 추가:
+
+	// ObjectMap.raw 로드 (빌보드 배치용)
+	// ObjectMap 크기는 HeightMap과 동일해야 함 (257x257)
+	XMFLOAT3 terrainScale = m_pTerrain->GetScale();
+	int nObjectMapWidth = m_pTerrain->GetRawImageWidth();  // 257
+	int nObjectMapLength = m_pTerrain->GetRawImageLength(); // 257
+	m_pObjectMap = new CRawFormatImage(_T("Terrain/ObjectsMap.raw"), nObjectMapWidth, nObjectMapLength, true);
+
 	// 빌보드 셰이더 생성
 	m_pBillboardShader = new CBillboardShader(); // Assign to member
 	m_pBillboardShader->AddRef();
@@ -253,32 +262,48 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Flower02.dds", RESOURCE_TEXTURE2D, 0); // Example texture
 	CScene::CreateShaderResourceView(pd3dDevice, m_pBillboardTexture, 0);
 	m_pBillboardTexture->SetRootParameterIndex(0, 12); // 빌보드 텍스처 루트 파라미터 인덱스 (t17)
-
-	// 빌보드 객체 생성
-	int nBillboardsToGenerate = 10000; // 생성할 빌보드 개수
-	m_nBillboardObjects = 1;
-	m_ppBillboardObjects = new CGameObject*[1];
 	
-	XMFLOAT3 playerInitialPos = XMFLOAT3(920.0f, 745.0f, 1270.0f); 
-	float generationRadius = 1000.0f;
+	// 빌보드 객체 배열 할당
+	m_nBillboardObjects = 1;
+	m_ppBillboardObjects = new CGameObject * [1];
+	m_ppBillboardObjects[0] = NULL;  // 초기화
 
-	// 모든 빌보드 위치를 배열로 먼저 생성
-	XMFLOAT3* pBillboardPositions = new XMFLOAT3[nBillboardsToGenerate];
-	for (int i = 0; i < nBillboardsToGenerate; ++i)
+
+	// ObjectMap을 순회하면서 빌보드 위치 수집
+	std::vector<XMFLOAT3> billboardPositions;
+	int nMapWidth = m_pObjectMap->GetRawImageWidth();
+	int nMapLength = m_pObjectMap->GetRawImageLength();
+
+	for (int z = 0; z < nMapLength; z++)
 	{
-		// 플레이어 위치 주변에서 랜덤 X, Z 좌표 생성
-		float x = playerInitialPos.x + (((float)rand() / RAND_MAX) * 2.0f - 1.0f) * generationRadius;
-		float z = playerInitialPos.z + (((float)rand() / RAND_MAX) * 2.0f - 1.0f) * generationRadius;
+		for (int x = 0; x < nMapWidth; x++)
+		{
+			BYTE objectValue = m_pObjectMap->GetRawImagePixel(x, z);
 
-		float y = m_pTerrain->GetHeight(x, z) + 1.0f;
+			if (objectValue == 1)  // 빌보드 배치 영역
+			{
+				// 픽셀 좌표를 월드 좌표로 변환
+				float worldX = x * terrainScale.x;
+				float worldZ = z * terrainScale.z;
+				float worldY = m_pTerrain->GetHeight(worldX, worldZ) + 1.0f;
 
-		pBillboardPositions[i] = XMFLOAT3(x, y, z);
+				billboardPositions.push_back(XMFLOAT3(worldX, worldY, worldZ));
+			}
+		}
 	}
 
-	// 하나의 CPointMesh에 1000개 위치를 모두 넣기
-	CPointMesh* pBillboardMesh = 
-		new CPointMesh(pd3dDevice, pd3dCommandList, nBillboardsToGenerate, pBillboardPositions);
+	// 벡터를 배열로 변환
+	int nValidBillboards = (int)billboardPositions.size();
+	XMFLOAT3* pBillboardPositions = new XMFLOAT3[nValidBillboards];
+	for (int i = 0; i < nValidBillboards; i++)
+	{
+		pBillboardPositions[i] = billboardPositions[i];
+	}
+
+	CPointMesh* pBillboardMesh =
+		new CPointMesh(pd3dDevice, pd3dCommandList, nValidBillboards, pBillboardPositions);
 	delete[] pBillboardPositions; // 메시가 복사했으니 삭제
+
 
 	// 하나의 CGameObject 생성
 	CGameObject* pBillboardObject = new CGameObject(1, 1);
@@ -303,24 +328,24 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	/////////////////////// 호수 생성 코드 ///////////////////////
 	// 호수 생성
 	m_pWater = new CGameObject(1, 1);
-	
+
 	// 호수 메시 생성 (평면)
 	float fLakeSize = 50000.0f;  // 호수 크기
 	float fLakeY = 450.0f;  // 호수 높이 (지형 높이에 맞춰 조정)
 	CTexturedRectMesh* pWaterMesh = new CTexturedRectMesh(pd3dDevice, pd3dCommandList, fLakeSize, 0.0f, fLakeSize, 0.0f, fLakeY, 0.0f);
 	m_pWater->SetMesh(0, pWaterMesh);
-	
+
 	// 물 셰이더 생성
 	m_pWaterShader = new CWaterShader();
 	m_pWaterShader->AddRef();
 	m_pWaterShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
-	
+
 	// 물 텍스처 로드
 	m_pWaterTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
 	m_pWaterTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Image/Water_Detail_Texture_0.dds", RESOURCE_TEXTURE2D, 0);
 	CScene::CreateShaderResourceView(pd3dDevice, m_pWaterTexture, 0);
 	m_pWaterTexture->SetRootParameterIndex(0, 13); // t18 사용 (Root Signature에 추가 필요)
-	
+
 	// 머티리얼 설정
 	CMaterial* pWaterMaterial = new CMaterial();
 	pWaterMaterial->SetShader(m_pWaterShader);
@@ -388,9 +413,9 @@ void CScene::ReleaseObjects()
 	if (m_pDescriptorHeap) delete m_pDescriptorHeap;
 }
 
-ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevice)
+ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevice)
 {
-	ID3D12RootSignature *pd3dGraphicsRootSignature = NULL;
+	ID3D12RootSignature* pd3dGraphicsRootSignature = NULL;
 
 	D3D12_DESCRIPTOR_RANGE pd3dDescriptorRanges[11];
 
@@ -460,7 +485,7 @@ ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevic
 	pd3dDescriptorRanges[10].BaseShaderRegister = 18; //t18: gtxtWaterTexture
 	pd3dDescriptorRanges[10].RegisterSpace = 0;
 	pd3dDescriptorRanges[10].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
-	
+
 	D3D12_ROOT_PARAMETER pd3dRootParameters[14];
 
 	pd3dRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
@@ -572,25 +597,25 @@ ID3D12RootSignature *CScene::CreateGraphicsRootSignature(ID3D12Device *pd3dDevic
 	d3dRootSignatureDesc.pStaticSamplers = pd3dSamplerDescs;
 	d3dRootSignatureDesc.Flags = d3dRootSignatureFlags;
 
-	ID3DBlob *pd3dSignatureBlob = NULL;
-	ID3DBlob *pd3dErrorBlob = NULL;
+	ID3DBlob* pd3dSignatureBlob = NULL;
+	ID3DBlob* pd3dErrorBlob = NULL;
 	D3D12SerializeRootSignature(&d3dRootSignatureDesc, D3D_ROOT_SIGNATURE_VERSION_1, &pd3dSignatureBlob, &pd3dErrorBlob);
-	pd3dDevice->CreateRootSignature(0, pd3dSignatureBlob->GetBufferPointer(), pd3dSignatureBlob->GetBufferSize(), __uuidof(ID3D12RootSignature), (void **)&pd3dGraphicsRootSignature);
+	pd3dDevice->CreateRootSignature(0, pd3dSignatureBlob->GetBufferPointer(), pd3dSignatureBlob->GetBufferSize(), __uuidof(ID3D12RootSignature), (void**)&pd3dGraphicsRootSignature);
 	if (pd3dSignatureBlob) pd3dSignatureBlob->Release();
 	if (pd3dErrorBlob) pd3dErrorBlob->Release();
 
 	return(pd3dGraphicsRootSignature);
 }
 
-void CScene::CreateShaderVariables(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList)
+void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
 {
 	UINT ncbElementBytes = ((sizeof(LIGHTS) + 255) & ~255); //256 
 	m_pd3dcbLights = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL, ncbElementBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
 
-	m_pd3dcbLights->Map(0, NULL, (void **)&m_pcbMappedLights);
+	m_pd3dcbLights->Map(0, NULL, (void**)&m_pcbMappedLights);
 }
 
-void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList *pd3dCommandList)
+void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
 {
 	::memcpy(m_pcbMappedLights->m_pLights, m_pLights, sizeof(LIGHT) * m_nLights);
 	::memcpy(&m_pcbMappedLights->m_xmf4GlobalAmbient, &m_xmf4GlobalAmbient, sizeof(XMFLOAT4));
@@ -647,7 +672,7 @@ bool CScene::OnProcessingKeyboardMessage(HWND hWnd, UINT nMessageID, WPARAM wPar
 	return(false);
 }
 
-bool CScene::ProcessInput(UCHAR *pKeysBuffer)
+bool CScene::ProcessInput(UCHAR* pKeysBuffer)
 {
 	return(false);
 }
@@ -658,7 +683,7 @@ void CScene::AnimateObjects(float fTimeElapsed)
 	for (int i = 0; i < m_nGameObjects; i++) if (m_ppGameObjects[i]) m_ppGameObjects[i]->UpdateTransform(NULL);
 
 	for (int i = 0; i < m_nShaders; i++) if (m_ppShaders[i]) m_ppShaders[i]->AnimateObjects(fTimeElapsed);
-	
+
 	if (m_pLights)
 	{
 		m_pLights[1].m_xmf3Position = m_pPlayer->GetPosition();

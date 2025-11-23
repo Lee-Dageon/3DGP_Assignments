@@ -132,6 +132,9 @@ protected:
 	LIGHTS								*m_pcbMappedLights = NULL;
 
 protected:
+// ObjectMap.raw 로드용
+	CRawFormatImage* m_pObjectMap = NULL;  
+
 	CGameObject* m_pWater = NULL;  // 호수 오브젝트
 	CWaterShader* m_pWaterShader = NULL;  // 물 셰이더
 	CTexture* m_pWaterTexture = NULL;  // 물 텍스처

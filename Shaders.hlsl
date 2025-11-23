@@ -310,7 +310,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
     // 빌보드의 크기 (가로, 세로)
-    float2 size = float2(5.0f, 5.0f);
+    float2 size = float2(10.0f, 10.0f);
 
     // 카메라의 Up 벡터와 Right 벡터를 뷰 역행렬에서 추출
     // gmtxInverseView는 cbCameraInfo에 정의됨
