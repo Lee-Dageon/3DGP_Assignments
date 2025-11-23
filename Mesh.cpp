@@ -925,3 +925,4 @@ void CPointMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
 //
 //	pd3dCommandList->DrawInstanced(m_nVertices, 1, m_nOffset, 0);
 //}
+

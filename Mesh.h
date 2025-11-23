@@ -67,6 +67,10 @@ protected:
 public:
 	UINT GetType() { return(m_nType); }
 
+	// Getters for AABB
+	XMFLOAT3 GetAABBCenter() { return(m_xmf3AABBCenter); }
+	XMFLOAT3 GetAABBExtents() { return(m_xmf3AABBExtents); }
+
 	virtual void ReleaseUploadBuffers();
 	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet);
 };
@@ -260,3 +264,4 @@ public:
 	virtual void ReleaseUploadBuffers();
 	virtual void Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet = 0);
 };
+

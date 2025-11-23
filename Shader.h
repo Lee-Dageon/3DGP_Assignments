@@ -108,7 +108,16 @@ public:
 
 	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList, CCamera *pCamera, int nPipelineState=0);
 
+	// Get the number of objects
 	int GetNumberOfObjects() { return(m_nObjects); }
+
+	// Get object by index
+	CGameObject* GetObject(int nIndex)
+	{
+		if (nIndex >= 0 && nIndex < m_nObjects && m_ppObjects)
+			return m_ppObjects[nIndex];
+		return NULL;
+	}
 
 protected:
 	CGameObject						**m_ppObjects = 0;
@@ -174,4 +183,21 @@ public:
 
 protected:
 	ID3D12RootSignature* m_pd3dGraphicsRootSignature = NULL;
+};
+
+// AABB 박스 Wireframe 렌더링용 디버그 셰이더
+class CDebugShader : public CShader
+{
+public:
+	CDebugShader();
+	virtual ~CDebugShader();
+
+	virtual D3D12_INPUT_LAYOUT_DESC CreateInputLayout();
+	virtual D3D12_RASTERIZER_DESC CreateRasterizerState();
+	virtual D3D12_DEPTH_STENCIL_DESC CreateDepthStencilState();
+
+	virtual D3D12_SHADER_BYTECODE CreateVertexShader();
+	virtual D3D12_SHADER_BYTECODE CreatePixelShader();
+
+	virtual void CreateShader(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, ID3D12RootSignature* pd3dGraphicsRootSignature);
 };

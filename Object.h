@@ -205,6 +205,15 @@ public:
 	XMFLOAT3 GetUp();
 	XMFLOAT3 GetRight();
 
+	// 로컬 AABB를 월드 AABB로 변환하여 반환하는 함수
+	void GetWorldAABB(XMFLOAT3& xmf3Min, XMFLOAT3& xmf3Max);
+	
+	// 두 AABB가 충돌하는지 여부를 반환하는 정적 함수
+	static bool CheckAABBCollision(
+		const XMFLOAT3& min1, const XMFLOAT3& max1,
+		const XMFLOAT3& min2, const XMFLOAT3& max2
+	);
+
 	void SetPosition(float x, float y, float z);
 	void SetPosition(XMFLOAT3 xmf3Position);
 	void SetScale(float x, float y, float z);
@@ -232,6 +241,7 @@ public:
 	static CGameObject *LoadGeometryFromFile(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList, ID3D12RootSignature *pd3dGraphicsRootSignature, char *pstrFileName, CShader *pShader);
 
 	static void PrintFrameInfo(CGameObject *pGameObject, CGameObject *pParent);
+
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

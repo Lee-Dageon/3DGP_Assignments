@@ -415,3 +415,35 @@ float4 PSWater(VS_WATER_OUTPUT input) : SV_TARGET
 	
     return cWaterColor;
 }
+
+//-------------------------------------------------------------------------------------------------------------------------------------------------
+// Debug Shader for AABB Wireframe Rendering
+//-------------------------------------------------------------------------------------------------------------------------------------------------
+
+struct VS_DEBUG_INPUT
+{
+    float3 position : POSITION;
+};
+
+struct PS_DEBUG_INPUT
+{
+    float4 position : SV_POSITION;
+};
+
+PS_DEBUG_INPUT VSDebug(VS_DEBUG_INPUT input)
+{
+    PS_DEBUG_INPUT output;
+    
+    // 월드 변환 적용
+    float4 positionW = mul(float4(input.position, 1.0f), gmtxGameObject);
+    // 뷰/프로젝션 변환 적용
+    output.position = mul(mul(positionW, gmtxView), gmtxProjection);
+    
+    return output;
+}
+
+float4 PSDebug(PS_DEBUG_INPUT input) : SV_TARGET
+{
+    // 고정 색상 반환 (빨간색)
+    return float4(1.0f, 0.0f, 0.0f, 1.0f);
+}

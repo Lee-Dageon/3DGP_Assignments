@@ -192,9 +192,13 @@ void CScene::BuildDefaultLightsAndMaterials()
 	m_pLights[3].m_fTheta = (float)cos(XMConvertToRadians(30.0f));
 }
 
+// 빌드 오브젝트
 void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
 {
 	m_pd3dGraphicsRootSignature = CreateGraphicsRootSignature(pd3dDevice);
+
+	// 디바이스 저장
+	m_pd3dDevice = pd3dDevice;
 
 	// 디스크립터 힙 생성 시 메뉴 텍스처를 위한 SRV 1개 추가
 	m_pDescriptorHeap = new CDescriptorHeap();
@@ -257,9 +261,14 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 	m_pBillboardShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
 	m_ppShaders[2] = m_pBillboardShader;
 
+	// 디버그 셰이더 생성 (AABB Wireframe 렌더링용)
+	m_pDebugShader = new CDebugShader();
+	m_pDebugShader->AddRef();
+	m_pDebugShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
+
 	// 빌보드 텍스처 로드
 	m_pBillboardTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
-	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Flower02.dds", RESOURCE_TEXTURE2D, 0); // Example texture
+	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Grass01.dds", RESOURCE_TEXTURE2D, 0); // Example texture
 	CScene::CreateShaderResourceView(pd3dDevice, m_pBillboardTexture, 0);
 	m_pBillboardTexture->SetRootParameterIndex(0, 12); // 빌보드 텍스처 루트 파라미터 인덱스 (t17)
 	
@@ -280,7 +289,7 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 		{
 			BYTE objectValue = m_pObjectMap->GetRawImagePixel(x, z);
 
-			if (objectValue == 1)  // 빌보드 배치 영역
+			if (objectValue >=200)  // 빌보드 배치 영역
 			{
 				// 픽셀 좌표를 월드 좌표로 변환
 				float worldX = x * terrainScale.x;
@@ -351,6 +360,25 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 	pWaterMaterial->SetShader(m_pWaterShader);
 	pWaterMaterial->SetTexture(m_pWaterTexture);
 	m_pWater->SetMaterial(0, pWaterMaterial);
+
+	// ========== AABB 메시 생성 (디버그용) ==========
+	// 플레이어 AABB 메시 생성 (초기값으로 생성, 나중에 UpdateAABB로 업데이트)
+	XMFLOAT3 dummyMin(-1.0f, -1.0f, -1.0f);
+	XMFLOAT3 dummyMax(1.0f, 1.0f, 1.0f);
+	m_pPlayerAABBMesh = new CAABBWireframeMesh(pd3dDevice, pd3dCommandList, dummyMin, dummyMax);
+
+	// 헬리콥터 AABB 메시들 생성
+	if (pObjectsShader)
+	{
+		int nObjects = pObjectsShader->GetNumberOfObjects();
+		m_nHelicopterAABBMeshes = nObjects;
+		m_ppHelicopterAABBMeshes = new CAABBWireframeMesh * [m_nHelicopterAABBMeshes];
+		for (int i = 0; i < m_nHelicopterAABBMeshes; i++)
+		{
+			m_ppHelicopterAABBMeshes[i] = new CAABBWireframeMesh(pd3dDevice, pd3dCommandList, dummyMin, dummyMax);
+		}
+	}
+	// ==========================================
 }
 
 void CScene::ReleaseObjects()
@@ -407,6 +435,38 @@ void CScene::ReleaseObjects()
 	}
 
 	if (m_pLights) delete[] m_pLights;
+
+	// 디버그 셰이더 해제
+	if (m_pDebugShader)
+	{
+		m_pDebugShader->ReleaseShaderVariables();
+		m_pDebugShader->ReleaseObjects();
+		m_pDebugShader->Release();
+		m_pDebugShader = NULL;
+	}
+
+	// 플레이어 AABB 메시 해제
+	if (m_pPlayerAABBMesh)
+	{
+		m_pPlayerAABBMesh->Release();
+		m_pPlayerAABBMesh = NULL;
+	}
+
+	// 헬리콥터 AABB 메시들 해제
+	if (m_ppHelicopterAABBMeshes)
+	{
+		for (int i = 0; i < m_nHelicopterAABBMeshes; i++)
+		{
+			if (m_ppHelicopterAABBMeshes[i])
+			{
+				m_ppHelicopterAABBMeshes[i]->Release();
+				m_ppHelicopterAABBMeshes[i] = NULL;
+			}
+		}
+		delete[] m_ppHelicopterAABBMeshes;
+		m_ppHelicopterAABBMeshes = NULL;
+	}
+	m_nHelicopterAABBMeshes = 0;
 
 
 	// Release Descriptor Heap Finally
@@ -494,7 +554,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 
 	pd3dRootParameters[1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-	pd3dRootParameters[1].Constants.Num32BitValues = 33;
+	pd3dRootParameters[1].Constants.Num32BitValues = 37;	//33->37
 	pd3dRootParameters[1].Constants.ShaderRegister = 2; //GameObject
 	pd3dRootParameters[1].Constants.RegisterSpace = 0;
 	pd3dRootParameters[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
@@ -697,6 +757,61 @@ void CScene::AnimateObjects(float fTimeElapsed)
 	{
 		m_pWaterShader->SetTime(m_fTime);
 	}
+
+	// ========== 충돌 검사 추가 부분 ==========
+   // 플레이어와 다른 헬리콥터들 간의 충돌 검사
+	if (m_pPlayer && m_ppShaders && m_ppShaders[0])
+	{
+		// 플레이어의 월드 AABB 계산
+		XMFLOAT3 playerMin, playerMax;
+		m_pPlayer->GetWorldAABB(playerMin, playerMax);
+
+		// ========== 여기에 스케일 다운 코드 추가 ==========
+		// AABB 크기를 80%로 축소 (더 작게 보이게)
+		XMFLOAT3 center = XMFLOAT3(
+			(playerMin.x + playerMax.x) * 0.5f,
+			(playerMin.y + playerMax.y) * 0.5f,
+			(playerMin.z + playerMax.z) * 0.5f
+		);
+		XMFLOAT3 size = XMFLOAT3(
+			(playerMax.x - playerMin.x) * 0.5f,
+			(playerMax.y - playerMin.y) * 0.5f,
+			(playerMax.z - playerMin.z) * 0.5f
+		);
+
+		playerMin = XMFLOAT3(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
+		playerMax = XMFLOAT3(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
+		// ================================================
+
+		// CObjectsShader로 캐스팅해서 헬리콥터 객체들에 접근
+		CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
+		if (pObjectsShader)
+		{
+			int nObjects = pObjectsShader->GetNumberOfObjects();
+
+			// 각 헬리콥터와 플레이어 간 충돌 검사
+			for (int i = 0; i < nObjects; i++)
+			{
+				CGameObject* pHelicopter = pObjectsShader->GetObject(i);
+				if (pHelicopter)
+				{
+					// 헬리콥터의 월드 AABB 계산
+					XMFLOAT3 heliMin, heliMax;
+					pHelicopter->GetWorldAABB(heliMin, heliMax);
+
+					// 충돌 검사
+					if (CGameObject::CheckAABBCollision(playerMin, playerMax, heliMin, heliMax))
+					{
+						// 충돌 발생! [여기서 처리 로직 추가]
+						// 예: 플레이어 위치 되돌리기, 속도 조정, 이벤트 발생 등
+						// 일단은 디버그 출력만
+						OutputDebugStringA("Collision! Player And Helicopter\n");
+					}
+				}
+			}
+		}
+	}
+	// ==========================================
 }
 
 void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
@@ -751,7 +866,7 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 			// cbGameObjectInfo: matrix(16) + MATERIAL(4) + uint(1) = 21개 float
 			// packoffset(c9.x)는 9번째 float = 36번째 32비트 값 (0-based: 36)
 			float fTime = m_fTime;
-			pd3dCommandList->SetGraphicsRoot32BitConstants(1, 1, &fTime, 36);
+			pd3dCommandList->SetGraphicsRoot32BitConstants(1, 1, &fTime, 9);
 
 			// 텍스처 바인딩
 			if (m_pWaterTexture)
@@ -765,10 +880,105 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 
 		// 변경:
 		// 빌보드를 렌더링 (반투명 객체 마지막 렌더링)
-		// Draw call for billboard objects 한 번만 호출
+		// Draw call for billboard objects 한 번만 호출(성능 개선)
 		if (m_ppBillboardObjects[0])
 		{
 			m_ppBillboardObjects[0]->Render(pd3dCommandList, pCamera);
+		}
+
+		// AABB 박스 렌더링 (디버그용)
+		RenderAABBBoxes(pd3dCommandList, pCamera);
+	}
+
+
+
+
+}
+
+void CScene::RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
+{
+	if (!m_pDebugShader || !m_pPlayer) return;
+
+	// 디버그 셰이더 설정
+	m_pDebugShader->Render(pd3dCommandList, pCamera);
+
+	// 카메라 상수 버퍼 업데이트
+	if (pCamera) pCamera->UpdateShaderVariables(pd3dCommandList);
+
+	// 플레이어 AABB 렌더링
+	if (m_pPlayer && m_pPlayerAABBMesh)
+	{
+		XMFLOAT3 playerMin, playerMax;
+		m_pPlayer->GetWorldAABB(playerMin, playerMax);
+		// ========== 여기에 스케일 다운 코드 추가 ==========
+		// 
+		// AABB 크기를 80%로 축소 (더 작게 보이게)
+		XMFLOAT3 center = XMFLOAT3(
+			(playerMin.x + playerMax.x) * 0.5f,
+			(playerMin.y + playerMax.y) * 0.5f,
+			(playerMin.z + playerMax.z) * 0.5f
+		);
+		XMFLOAT3 size = XMFLOAT3(
+			(playerMax.x - playerMin.x) * 0.5f,
+			(playerMax.y - playerMin.y) * 0.5f,
+			(playerMax.z - playerMin.z) * 0.5f
+		);
+
+		playerMin = XMFLOAT3(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
+		playerMax = XMFLOAT3(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
+		
+		// ================================================
+		// AABB 업데이트
+		m_pPlayerAABBMesh->UpdateAABB(pd3dCommandList, playerMin, playerMax);
+
+		// 플레이어 월드 행렬 설정 (CGameObject의 방식 사용)
+		XMMATRIX mtxIdentity = XMMatrixIdentity();
+		XMFLOAT4X4 xmf4x4Identity;
+		XMStoreFloat4x4(&xmf4x4Identity, mtxIdentity);
+
+		// CGameObject::UpdateShaderVariable 방식으로 직접 호출
+		XMFLOAT4X4 xmf4x4World;
+		XMStoreFloat4x4(&xmf4x4World, XMMatrixTranspose(XMLoadFloat4x4(&xmf4x4Identity)));
+		pd3dCommandList->SetGraphicsRoot32BitConstants(1, 16, &xmf4x4World, 0);
+
+		// 플레이어 AABB 렌더링
+		m_pPlayerAABBMesh->Render(pd3dCommandList, 0);
+	}
+
+	// 헬리콥터들 AABB 렌더링
+	if (m_ppShaders && m_ppShaders[0] && m_ppHelicopterAABBMeshes)
+	{
+		CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
+		if (pObjectsShader)
+		{
+			int nObjects = pObjectsShader->GetNumberOfObjects();
+
+			// 각 헬리콥터의 AABB 렌더링
+			for (int i = 0; i < nObjects && i < m_nHelicopterAABBMeshes; i++)
+			{
+				CGameObject* pHelicopter = pObjectsShader->GetObject(i);
+				if (pHelicopter && m_ppHelicopterAABBMeshes[i])
+				{
+					XMFLOAT3 heliMin, heliMax;
+					pHelicopter->GetWorldAABB(heliMin, heliMax);
+
+					// AABB 업데이트
+					m_ppHelicopterAABBMeshes[i]->UpdateAABB(pd3dCommandList, heliMin, heliMax);
+
+					// 헬리콥터 월드 행렬 설정 (CGameObject의 방식 사용)
+					XMMATRIX mtxIdentity = XMMatrixIdentity();
+					XMFLOAT4X4 xmf4x4Identity;
+					XMStoreFloat4x4(&xmf4x4Identity, mtxIdentity);
+
+					// CGameObject::UpdateShaderVariable 방식으로 직접 호출
+					XMFLOAT4X4 xmf4x4World;
+					XMStoreFloat4x4(&xmf4x4World, XMMatrixTranspose(XMLoadFloat4x4(&xmf4x4Identity)));
+					pd3dCommandList->SetGraphicsRoot32BitConstants(1, 16, &xmf4x4World, 0);
+
+					// 헬리콥터 AABB 렌더링
+					m_ppHelicopterAABBMeshes[i]->Render(pd3dCommandList, 0);
+				}
+			}
 		}
 	}
 }

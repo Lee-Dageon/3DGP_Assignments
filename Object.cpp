@@ -275,6 +275,14 @@ void CMaterial::ReleaseUploadBuffers()
 
 void CMaterial::UpdateShaderVariables(ID3D12GraphicsCommandList *pd3dCommandList)
 {
+	// UI 셰이더는 32비트 상수를 사용하지 않으므로 스킵
+	if (m_pShader && dynamic_cast<CUIShader*>(m_pShader))
+	{
+		// UI 셰이더는 텍스처만 사용
+		if (m_pTexture) m_pTexture->UpdateShaderVariables(pd3dCommandList);
+		return;
+	}
+
 	pd3dCommandList->SetGraphicsRoot32BitConstants(1, 4, &m_xmf4AmbientColor, 16);
 	pd3dCommandList->SetGraphicsRoot32BitConstants(1, 4, &m_xmf4AlbedoColor, 20);
 	pd3dCommandList->SetGraphicsRoot32BitConstants(1, 4, &m_xmf4SpecularColor, 24);
@@ -1019,3 +1027,95 @@ CHeightMapTerrain::~CHeightMapTerrain(void)
 	if (m_pHeightMapImage) delete m_pHeightMapImage;
 }
 
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//충돌 검사 함수
+
+void CGameObject::GetWorldAABB(XMFLOAT3& xmf3Min, XMFLOAT3& xmf3Max)
+{
+	// 초기값 설정 (매우 큰 값으로 시작)
+	xmf3Min = XMFLOAT3(FLT_MAX, FLT_MAX, FLT_MAX);
+	xmf3Max = XMFLOAT3(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+
+	// 이 객체의 모든 메시를 순회
+	for (int i = 0; i < m_nMeshes; i++)
+	{
+		if (m_ppMeshes[i])
+		{
+			// 메시의 로컬 AABB 정보 가져오기
+			XMFLOAT3 localCenter = m_ppMeshes[i]->GetAABBCenter();
+			XMFLOAT3 localExtents = m_ppMeshes[i]->GetAABBExtents();
+
+			// AABB의 8개 모서리 점 계산 (로컬 공간)
+			XMFLOAT3 corners[8];
+			corners[0] = XMFLOAT3(localCenter.x - localExtents.x, localCenter.y - localExtents.y, localCenter.z - localExtents.z);
+			corners[1] = XMFLOAT3(localCenter.x + localExtents.x, localCenter.y - localExtents.y, localCenter.z - localExtents.z);
+			corners[2] = XMFLOAT3(localCenter.x - localExtents.x, localCenter.y + localExtents.y, localCenter.z - localExtents.z);
+			corners[3] = XMFLOAT3(localCenter.x + localExtents.x, localCenter.y + localExtents.y, localCenter.z - localExtents.z);
+			corners[4] = XMFLOAT3(localCenter.x - localExtents.x, localCenter.y - localExtents.y, localCenter.z + localExtents.z);
+			corners[5] = XMFLOAT3(localCenter.x + localExtents.x, localCenter.y - localExtents.y, localCenter.z + localExtents.z);
+			corners[6] = XMFLOAT3(localCenter.x - localExtents.x, localCenter.y + localExtents.y, localCenter.z + localExtents.z);
+			corners[7] = XMFLOAT3(localCenter.x + localExtents.x, localCenter.y + localExtents.y, localCenter.z + localExtents.z);
+
+			// 각 모서리를 월드 공간으로 변환
+			XMMATRIX mtxWorld = XMLoadFloat4x4(&m_xmf4x4World);
+			for (int j = 0; j < 8; j++)
+			{
+				XMVECTOR vCorner = XMLoadFloat3(&corners[j]);
+				vCorner = XMVector3TransformCoord(vCorner, mtxWorld);
+				XMFLOAT3 worldCorner;
+				XMStoreFloat3(&worldCorner, vCorner);
+
+				// Min/Max 업데이트
+				xmf3Min.x = min(xmf3Min.x, worldCorner.x);
+				xmf3Min.y = min(xmf3Min.y, worldCorner.y);
+				xmf3Min.z = min(xmf3Min.z, worldCorner.z);
+				xmf3Max.x = max(xmf3Max.x, worldCorner.x);
+				xmf3Max.y = max(xmf3Max.y, worldCorner.y);
+				xmf3Max.z = max(xmf3Max.z, worldCorner.z);
+			}
+		}
+	}
+
+	// 자식 객체들도 재귀적으로 처리
+	if (m_pChild)
+	{
+		XMFLOAT3 childMin, childMax;
+		m_pChild->GetWorldAABB(childMin, childMax);
+
+		xmf3Min.x = min(xmf3Min.x, childMin.x);
+		xmf3Min.y = min(xmf3Min.y, childMin.y);
+		xmf3Min.z = min(xmf3Min.z, childMin.z);
+		xmf3Max.x = max(xmf3Max.x, childMax.x);
+		xmf3Max.y = max(xmf3Max.y, childMax.y);
+		xmf3Max.z = max(xmf3Max.z, childMax.z);
+	}
+
+	// 형제 객체들도 처리
+	if (m_pSibling)
+	{
+		XMFLOAT3 siblingMin, siblingMax;
+		m_pSibling->GetWorldAABB(siblingMin, siblingMax);
+
+		xmf3Min.x = min(xmf3Min.x, siblingMin.x);
+		xmf3Min.y = min(xmf3Min.y, siblingMin.y);
+		xmf3Min.z = min(xmf3Min.z, siblingMin.z);
+		xmf3Max.x = max(xmf3Max.x, siblingMax.x);
+		xmf3Max.y = max(xmf3Max.y, siblingMax.y);
+		xmf3Max.z = max(xmf3Max.z, siblingMax.z);
+	}
+}
+
+bool CGameObject::CheckAABBCollision(
+	const XMFLOAT3& min1, const XMFLOAT3& max1,
+	const XMFLOAT3& min2, const XMFLOAT3& max2
+)
+{
+	// AABB 충돌 검사: 두 AABB가 겹치는지 확인
+	// 각 축에서 겹치는지 확인
+	if (max1.x < min2.x || min1.x > max2.x) return false; // X축에서 분리됨
+	if (max1.y < min2.y || min1.y > max2.y) return false; // Y축에서 분리됨
+	if (max1.z < min2.z || min1.z > max2.z) return false; // Z축에서 분리됨
+
+	// 모든 축에서 겹치면 충돌
+	return true;
+}

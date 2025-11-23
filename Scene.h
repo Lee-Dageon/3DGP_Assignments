@@ -9,6 +9,7 @@
 #include "BillboardShader.h"
 #include "Mesh.h"
 #include "WaterShader.h"
+#include "AABBWireframeMesh.h"
 
 
 #define MAX_LIGHTS			16 
@@ -140,6 +141,14 @@ protected:
 	CTexture* m_pWaterTexture = NULL;  // 물 텍스처
 	float m_fTime = 0.0f;  // 시간 누적
 
+	//AABB 디버깅
+	CDebugShader* m_pDebugShader = NULL;  // 디버그 셰이더
+	CAABBWireframeMesh* m_pPlayerAABBMesh = NULL;  // 플레이어 AABB 메시
+	CAABBWireframeMesh** m_ppHelicopterAABBMeshes = NULL;  // 헬리콥터 AABB 메시 배열
+	int m_nHelicopterAABBMeshes = 0;  // 헬리콥터 AABB 메시 개수
+protected:
+	ID3D12Device* m_pd3dDevice = NULL;  // 디바이스 저장용
+
 public:
 	static CDescriptorHeap*				m_pDescriptorHeap;
 
@@ -159,4 +168,8 @@ public:
 	static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUCbvDescriptorNextHandle() { return(m_pDescriptorHeap->m_d3dCbvGPUDescriptorNextHandle); }
 	static D3D12_CPU_DESCRIPTOR_HANDLE GetCPUSrvDescriptorStartHandle() { return(m_pDescriptorHeap->m_d3dSrvCPUDescriptorStartHandle); }
 	static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUSrvDescriptorStartHandle() { return(m_pDescriptorHeap->m_d3dSrvGPUDescriptorStartHandle); }
+
+	// AABB 디버깅 function
+public:
+	void RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera);
 };
