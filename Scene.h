@@ -8,7 +8,6 @@
 #include "Player.h"
 #include "BillboardShader.h"
 #include "Mesh.h"
-#include "BillboardObject.h"
 #include "WaterShader.h"
 
 

@@ -127,7 +127,6 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClInclude Include="BillboardObject.h" />
     <ClInclude Include="Camera.h" />
     <ClInclude Include="BillboardShader.h" />
     <ClInclude Include="d3dx12.h" />
@@ -148,7 +147,6 @@
     <ClInclude Include="WICTextureLoader12.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="BillboardObject.cpp" />
     <ClCompile Include="BillboardShader.cpp" />
     <ClCompile Include="Camera.cpp" />
     <ClCompile Include="DDSTextureLoader12.cpp" />

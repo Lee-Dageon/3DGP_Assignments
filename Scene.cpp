@@ -250,19 +250,20 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 
 	// 빌보드 텍스처 로드
 	m_pBillboardTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
-	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Flower01.dds", RESOURCE_TEXTURE2D, 0); // Example texture
+	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Flower02.dds", RESOURCE_TEXTURE2D, 0); // Example texture
 	CScene::CreateShaderResourceView(pd3dDevice, m_pBillboardTexture, 0);
 	m_pBillboardTexture->SetRootParameterIndex(0, 12); // 빌보드 텍스처 루트 파라미터 인덱스 (t17)
 
 	// 빌보드 객체 생성
-	int nBillboardsToGenerate = 1000; // 생성할 빌보드 개수
-	m_nBillboardObjects = nBillboardsToGenerate;
-	m_ppBillboardObjects = new CGameObject*[m_nBillboardObjects];
+	int nBillboardsToGenerate = 10000; // 생성할 빌보드 개수
+	m_nBillboardObjects = 1;
+	m_ppBillboardObjects = new CGameObject*[1];
 	
 	XMFLOAT3 playerInitialPos = XMFLOAT3(920.0f, 745.0f, 1270.0f); 
 	float generationRadius = 1000.0f;
 
-	// 랜덤 빌보드 위치 생성
+	// 모든 빌보드 위치를 배열로 먼저 생성
+	XMFLOAT3* pBillboardPositions = new XMFLOAT3[nBillboardsToGenerate];
 	for (int i = 0; i < nBillboardsToGenerate; ++i)
 	{
 		// 플레이어 위치 주변에서 랜덤 X, Z 좌표 생성
@@ -271,11 +272,31 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 
 		float y = m_pTerrain->GetHeight(x, z) + 1.0f;
 
-		XMFLOAT3 billboardPosition = XMFLOAT3(x, y, z);
-		
-		CBillboardObject* pBillboardObject = new CBillboardObject(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature, billboardPosition, m_pBillboardShader, m_pBillboardTexture);
-		m_ppBillboardObjects[i] = pBillboardObject;
+		pBillboardPositions[i] = XMFLOAT3(x, y, z);
 	}
+
+	// 하나의 CPointMesh에 1000개 위치를 모두 넣기
+	CPointMesh* pBillboardMesh = 
+		new CPointMesh(pd3dDevice, pd3dCommandList, nBillboardsToGenerate, pBillboardPositions);
+	delete[] pBillboardPositions; // 메시가 복사했으니 삭제
+
+	// 하나의 CGameObject 생성
+	CGameObject* pBillboardObject = new CGameObject(1, 1);
+	pBillboardObject->SetMesh(0, pBillboardMesh);
+
+	// 월드 변환 행렬을 Identity로 설정 (빌보드 위치가 이미 월드 좌표)
+	XMMATRIX mtxIdentity = XMMatrixIdentity();
+	XMStoreFloat4x4(&pBillboardObject->m_xmf4x4Transform, mtxIdentity);
+	XMStoreFloat4x4(&pBillboardObject->m_xmf4x4World, mtxIdentity);
+	pBillboardObject->UpdateTransform(NULL); // Identity 행렬로 초기화
+
+	// 머티리얼 설정
+	CMaterial* pBillboardMaterial = new CMaterial();
+	pBillboardMaterial->SetShader(m_pBillboardShader);
+	pBillboardMaterial->SetTexture(m_pBillboardTexture);
+	pBillboardObject->SetMaterial(0, pBillboardMaterial);
+
+	m_ppBillboardObjects[0] = pBillboardObject;
 
 	CreateShaderVariables(pd3dDevice, pd3dCommandList);
 
@@ -345,9 +366,12 @@ void CScene::ReleaseObjects()
 	m_pWaterShader = NULL;
 	m_pWaterTexture = NULL;
 
-	if (m_ppBillboardObjects) // Release CBillboardObjects first
+	// 변경:
+	if (m_ppBillboardObjects)
 	{
-		for (int i = 0; i < m_nBillboardObjects; i++) if (m_ppBillboardObjects[i]) m_ppBillboardObjects[i]->Release();
+		if (m_ppBillboardObjects[0]) {
+			m_ppBillboardObjects[0]->Release();
+		}
 		delete[] m_ppBillboardObjects;
 	}
 
@@ -714,10 +738,12 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		}
 
 
+		// 변경:
 		// 빌보드를 렌더링 (반투명 객체 마지막 렌더링)
-		for (int i = 0; i < m_nBillboardObjects; i++)
+		// Draw call for billboard objects 한 번만 호출
+		if (m_ppBillboardObjects[0])
 		{
-			if (m_ppBillboardObjects[i]) m_ppBillboardObjects[i]->Render(pd3dCommandList, pCamera);
+			m_ppBillboardObjects[0]->Render(pd3dCommandList, pCamera);
 		}
 	}
 }

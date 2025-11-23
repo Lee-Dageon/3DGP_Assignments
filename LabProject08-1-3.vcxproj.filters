@@ -66,9 +66,6 @@
     <ClInclude Include="BillboardShader.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
-    <ClInclude Include="BillboardObject.h">
-      <Filter>헤더 파일</Filter>
-    </ClInclude>
     <ClInclude Include="WaterShader.h">
       <Filter>헤더 파일</Filter>
     </ClInclude>
@@ -114,9 +111,6 @@
       <Filter>소스 파일</Filter>
     </ClCompile>
     <ClCompile Include="BillboardShader.cpp">
-      <Filter>소스 파일</Filter>
-    </ClCompile>
-    <ClCompile Include="BillboardObject.cpp">
       <Filter>소스 파일</Filter>
     </ClCompile>
     <ClCompile Include="WaterShader.cpp">
