@@ -29,14 +29,14 @@ D3D12_INPUT_LAYOUT_DESC CWaterShader::CreateInputLayout()
 D3D12_RASTERIZER_DESC CWaterShader::CreateRasterizerState()
 {
 	D3D12_RASTERIZER_DESC d3dRasterizerDesc = CShader::CreateRasterizerState();
-	d3dRasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // ¾ç¸é ·»´õ¸µ
+	d3dRasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	return d3dRasterizerDesc;
 }
 
 D3D12_BLEND_DESC CWaterShader::CreateBlendState()
 {
 	D3D12_BLEND_DESC d3dBlendDesc = CShader::CreateBlendState();
-	d3dBlendDesc.RenderTarget[0].BlendEnable = TRUE; // ¾ËÆÄ ºí·»µù
+	d3dBlendDesc.RenderTarget[0].BlendEnable = TRUE; // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	d3dBlendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
 	d3dBlendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
 	d3dBlendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
@@ -47,7 +47,7 @@ D3D12_DEPTH_STENCIL_DESC CWaterShader::CreateDepthStencilState()
 {
 	D3D12_DEPTH_STENCIL_DESC d3dDepthStencilDesc = CShader::CreateDepthStencilState();
 	d3dDepthStencilDesc.DepthEnable = TRUE;
-	d3dDepthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO; // ±íÀÌ ¾²±â ºñÈ°¼ºÈ­
+	d3dDepthStencilDesc.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO; // ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½È°ï¿½ï¿½È­
 	d3dDepthStencilDesc.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 	return d3dDepthStencilDesc;
 }
@@ -75,7 +75,7 @@ void CWaterShader::CreateShader(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandL
 	m_d3dPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
 	m_d3dPipelineStateDesc.NumRenderTargets = 1;
 	m_d3dPipelineStateDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-	m_d3dPipelineStateDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
+	m_d3dPipelineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 	m_d3dPipelineStateDesc.SampleDesc.Count = 1;
 	m_d3dPipelineStateDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
 

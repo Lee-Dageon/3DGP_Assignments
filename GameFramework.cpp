@@ -415,10 +415,10 @@ void CGameFramework::BuildObjects()
 
 	m_pd3dCommandList->Close();
 
-	// ÇÃ·¹ÀÌ¾î »ý¼ºÇÏ´Â °÷¿¡¼­:
+	// ï¿½Ã·ï¿½ï¿½Ì¾ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½Ï´ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½:
 	m_pPlayer->SetMaxVelocityXZ(60.0f);
 	m_pPlayer->SetMaxVelocityY(40.0f);
-	m_pPlayer->SetFriction(50.0f);	// ¸¶Âû
+	m_pPlayer->SetFriction(50.0f);	// ï¿½ï¿½ï¿½ï¿½
 
 	ID3D12CommandList *ppd3dCommandLists[] = { m_pd3dCommandList };
 	m_pd3dCommandQueue->ExecuteCommandLists(1, ppd3dCommandLists);
@@ -563,7 +563,7 @@ void CGameFramework::FrameAdvance()
 #ifdef _WITH_PLAYER_TOP
 		m_pd3dCommandList->ClearDepthStencilView(d3dDsvCPUDescriptorHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, NULL);
 #endif
-		if (m_pPlayer) m_pPlayer->Render(m_pd3dCommandList, m_pCamera);
+		//if (m_pPlayer) m_pPlayer->Render(m_pd3dCommandList, m_pCamera);
 	}
 	else
 	{
