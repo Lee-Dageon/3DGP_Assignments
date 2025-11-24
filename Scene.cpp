@@ -230,7 +230,7 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 
 	m_pMainMenuObject = new CGameObject(1, 1);
 
-	CScreenQuadMesh* pScreenQuadMesh = new CScreenQuadMesh(pd3dDevice, pd3dCommandList);
+	CFullScreenMesh* pScreenQuadMesh = new CFullScreenMesh(pd3dDevice, pd3dCommandList);
 	m_pMainMenuObject->SetMesh(0, pScreenQuadMesh);
 
 	// 1 Texture, 0 Static Sampler, 1 Root Parameter
@@ -1180,7 +1180,7 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		}
 
 		// AABB 박스 렌더링 (디버그용)
-		RenderAABBBoxes(pd3dCommandList, pCamera);
+	//	RenderAABBBoxes(pd3dCommandList, pCamera);
 	}
 
 

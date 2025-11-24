@@ -1,11 +1,11 @@
 #pragma once
 #include "Mesh.h"
 
-class CScreenQuadMesh : public CMesh
+class CFullScreenMesh : public CMesh
 {
 public:
-	CScreenQuadMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList);
-	virtual ~CScreenQuadMesh();
+	CFullScreenMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList);
+	virtual ~CFullScreenMesh();
 
 	virtual void ReleaseUploadBuffers();
 	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet);

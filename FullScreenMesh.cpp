@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "FullScreenMesh.h"
 
-CScreenQuadMesh::CScreenQuadMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList) : CMesh(pd3dDevice, pd3dCommandList)
+CFullScreenMesh::CFullScreenMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList) : CMesh(pd3dDevice, pd3dCommandList)
 {
 	m_nVertices = 4;
 	m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
@@ -41,14 +41,14 @@ CScreenQuadMesh::CScreenQuadMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommand
 	m_d3dIndexBufferView.SizeInBytes = sizeof(UINT) * m_nIndices;
 }
 
-CScreenQuadMesh::~CScreenQuadMesh()
+CFullScreenMesh::~CFullScreenMesh()
 {
 	if (m_pd3dTextureCoord0Buffer) m_pd3dTextureCoord0Buffer->Release();
 	if (m_pxmf2TextureCoords0) delete[] m_pxmf2TextureCoords0;
 	if (m_pd3dIndexBuffer) m_pd3dIndexBuffer->Release();
 }
 
-void CScreenQuadMesh::ReleaseUploadBuffers()
+void CFullScreenMesh::ReleaseUploadBuffers()
 {
 	// CMesh의 ReleaseUploadBuffers는 m_pd3dPositionUploadBuffer를 해제합니다.
 	CMesh::ReleaseUploadBuffers();
@@ -60,7 +60,7 @@ void CScreenQuadMesh::ReleaseUploadBuffers()
 	m_pd3dIndexUploadBuffer = NULL;
 }
 
-void CScreenQuadMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
+void CFullScreenMesh::Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet)
 {
 	pd3dCommandList->IASetPrimitiveTopology(m_d3dPrimitiveTopology);
 	// 위치와 텍스처 좌표, 정점 버퍼 2개 설정
