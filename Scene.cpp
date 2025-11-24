@@ -758,6 +758,50 @@ void CScene::AnimateObjects(float fTimeElapsed)
 		m_pWaterShader->SetTime(m_fTime);
 	}
 
+	// ========== 헬리콥터들이 플레이어를 바라보도록 회전 ==========
+	if (m_pPlayer && m_ppShaders && m_ppShaders[0])
+	{
+		CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
+		if (pObjectsShader)
+		{
+			XMFLOAT3 playerPosition = m_pPlayer->GetPosition();
+			int nObjects = pObjectsShader->GetNumberOfObjects();
+
+			for (int i = 0; i < nObjects; i++)
+			{
+				CGameObject* pHelicopter = pObjectsShader->GetObject(i);
+				if (pHelicopter)
+				{
+					XMFLOAT3 heliPosition = pHelicopter->GetPosition();
+
+					// 플레이어를 향하는 방향 벡터 (수평면에서만)
+					float dx = playerPosition.x - heliPosition.x;
+					float dz = playerPosition.z - heliPosition.z;
+
+					// 거리가 너무 가까우면 회전 안 함
+					float distance = sqrtf(dx * dx + dz * dz);
+					if (distance > 0.1f)
+					{
+						// Y축 회전 각도 계산 (atan2: -180도 ~ 180도)
+						float fYaw = XMConvertToDegrees(atan2f(dx, dz));
+
+						// 헬리콥터의 현재 위치 가져오기
+						XMFLOAT3 currentPos = pHelicopter->GetPosition();
+
+						// 회전 행렬과 위치 행렬 조합
+						XMMATRIX mtxRotation = XMMatrixRotationY(XMConvertToRadians(fYaw));
+						XMMATRIX mtxTranslation = XMMatrixTranslation(currentPos.x, currentPos.y, currentPos.z);
+						XMMATRIX mtxWorld = mtxRotation * mtxTranslation;
+
+						XMFLOAT4X4 xmf4x4World;
+						XMStoreFloat4x4(&xmf4x4World, mtxWorld);
+						pHelicopter->m_xmf4x4Transform = xmf4x4World;
+					}
+				}
+			}
+		}
+	}
+	// ============================================================
 	// ========== 충돌 검사 추가 부분 ==========
    // 플레이어와 다른 헬리콥터들 간의 충돌 검사
 	if (m_pPlayer && m_ppShaders && m_ppShaders[0])
