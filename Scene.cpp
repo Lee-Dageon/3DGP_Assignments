@@ -847,12 +847,132 @@ void CScene::AnimateObjects(float fTimeElapsed)
 					pHelicopter->GetWorldAABB(heliMin, heliMax);
 
 					// 충돌 검사
+					// 튕겨져 나가는 효과 구현
 					if (CGameObject::CheckAABBCollision(playerMin, playerMax, heliMin, heliMax))
 					{
-						// 충돌 발생! [여기서 처리 로직 추가]
-						// 예: 플레이어 위치 되돌리기, 속도 조정, 이벤트 발생 등
-						// 일단은 디버그 출력만
-						OutputDebugStringA("Collision! Player And Helicopter\n");
+						// ========== 튕겨나가는 효과 + 위치 분리 ==========
+
+						// 1. 플레이어와 헬리콥터의 중심점 계산
+						XMFLOAT3 playerCenter = XMFLOAT3(
+							(playerMin.x + playerMax.x) * 0.5f,
+							(playerMin.y + playerMax.y) * 0.5f,
+							(playerMin.z + playerMax.z) * 0.5f
+						);
+
+						XMFLOAT3 heliCenter = XMFLOAT3(
+							(heliMin.x + heliMax.x) * 0.5f,
+							(heliMin.y + heliMax.y) * 0.5f,
+							(heliMin.z + heliMax.z) * 0.5f
+						);
+
+						// 2. 충돌 방향 벡터 계산 (플레이어에서 헬리콥터로)
+						XMFLOAT3 collisionDir = XMFLOAT3(
+							heliCenter.x - playerCenter.x,
+							heliCenter.y - playerCenter.y,
+							heliCenter.z - playerCenter.z
+						);
+
+						// 정규화
+						float dirLength = sqrtf(
+							collisionDir.x * collisionDir.x +
+							collisionDir.y * collisionDir.y +
+							collisionDir.z * collisionDir.z
+						);
+
+						if (dirLength > 0.001f && isfinite(dirLength) && dirLength < 10000.0f)
+						{
+							XMFLOAT3 normal = XMFLOAT3(
+								collisionDir.x / dirLength,
+								collisionDir.y / dirLength,
+								collisionDir.z / dirLength
+							);
+
+							// 3. 충돌 깊이 계산 (겹침 정도)
+							// AABB 크기 합의 절반 정도를 최소 분리 거리로 사용
+							float playerSize = sqrtf(
+								(playerMax.x - playerMin.x) * (playerMax.x - playerMin.x) +
+								(playerMax.y - playerMin.y) * (playerMax.y - playerMin.y) +
+								(playerMax.z - playerMin.z) * (playerMax.z - playerMin.z)
+							);
+
+							float heliSize = sqrtf(
+								(heliMax.x - heliMin.x) * (heliMax.x - heliMin.x) +
+								(heliMax.y - heliMin.y) * (heliMax.y - heliMin.y) +
+								(heliMax.z - heliMin.z) * (heliMax.z - heliMin.z)
+							);
+
+							float minSeparation = (playerSize + heliSize) * 0.5f;  // 최소 분리 거리
+
+							// 4. 위치 분리 (중요!)
+							// 플레이어는 반대 방향으로, 헬리콥터는 정방향으로 이동
+							float separationDistance = minSeparation * 0.5f;  // 각각 절반씩 이동
+
+							XMFLOAT3 playerPosition = m_pPlayer->GetPosition();
+							XMFLOAT3 heliPosition = pHelicopter->GetPosition();
+
+							// 플레이어 위치 분리 (반대 방향)
+							XMFLOAT3 playerSeparation = XMFLOAT3(
+								-normal.x * separationDistance,
+								-normal.y * separationDistance * 0.3f,  // Y축은 약하게
+								-normal.z * separationDistance
+							);
+
+							XMFLOAT3 newPlayerPos = XMFLOAT3(
+								playerPosition.x + playerSeparation.x,
+								playerPosition.y + playerSeparation.y,
+								playerPosition.z + playerSeparation.z
+							);
+
+							// 헬리콥터 위치 분리 (정방향)
+							XMFLOAT3 heliSeparation = XMFLOAT3(
+								normal.x * separationDistance * 2.0f,
+								normal.y * separationDistance * 0.3f,
+								normal.z * separationDistance * 2.0f
+							);
+
+							XMFLOAT3 newHeliPos = XMFLOAT3(
+								heliPosition.x + heliSeparation.x,
+								heliPosition.y + heliSeparation.y,
+								heliPosition.z + heliSeparation.z
+							);
+
+							// 위치 업데이트
+							m_pPlayer->SetPosition(newPlayerPos);
+							pHelicopter->SetPosition(newHeliPos.x, newHeliPos.y, newHeliPos.z);
+							pHelicopter->UpdateTransform(NULL);
+
+							// 5. 튕겨나가는 속도 설정 (반사 벡터 계산 없이)
+							float fBounceForce = 20.0f;  // 튕김 강도
+
+
+							XMFLOAT3 playerVelocity = m_pPlayer->GetVelocity();
+
+
+							// 충돌 방향으로 튕김
+							XMFLOAT3 bounceVelocity = XMFLOAT3(
+								-normal.x * fBounceForce,
+								-normal.y * fBounceForce * 0.3f,
+								-normal.z * fBounceForce
+							);
+
+							// bounceVelocity 유효성 검사
+							if (!isfinite(bounceVelocity.x)) bounceVelocity.x = 0.0f;
+							if (!isfinite(bounceVelocity.y)) bounceVelocity.y = 0.0f;
+							if (!isfinite(bounceVelocity.z)) bounceVelocity.z = 0.0f;
+
+							// 기존 속도는 80% 유지하고 튕김 속도 추가 (70% -> 80%로 증가)
+							XMFLOAT3 newPlayerVelocity = XMFLOAT3(
+								playerVelocity.x * 0.8f + bounceVelocity.x,  // 기존 속도 유지!
+								playerVelocity.y * 0.8f + bounceVelocity.y,
+								playerVelocity.z * 0.8f + bounceVelocity.z
+							);
+
+							m_pPlayer->SetVelocity(newPlayerVelocity);
+
+							// 헬리콥터도 약간 튕김 (선택사항)
+							// 헬리콥터는 정지 상태로 가정하고, 충돌 방향으로 약간 이동
+						}
+						// ==========================================
 					}
 				}
 			}
