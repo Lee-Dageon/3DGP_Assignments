@@ -797,6 +797,9 @@ void CScene::AnimateObjects(float fTimeElapsed)
 				{
 					// 헬리콥터의 월드 AABB 계산
 					XMFLOAT3 heliMin, heliMax;
+
+					pHelicopter->UpdateTransform(NULL);
+
 					pHelicopter->GetWorldAABB(heliMin, heliMax);
 
 					// 충돌 검사
@@ -866,7 +869,7 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 			// cbGameObjectInfo: matrix(16) + MATERIAL(4) + uint(1) = 21개 float
 			// packoffset(c9.x)는 9번째 float = 36번째 32비트 값 (0-based: 36)
 			float fTime = m_fTime;
-			pd3dCommandList->SetGraphicsRoot32BitConstants(1, 1, &fTime, 9);
+			pd3dCommandList->SetGraphicsRoot32BitConstants(1, 1, &fTime, 36);
 
 			// 텍스처 바인딩
 			if (m_pWaterTexture)
