@@ -34,7 +34,7 @@ CGameFramework::CGameFramework()
 	m_pScene = NULL;
 	m_pPlayer = NULL;
 
-	_tcscpy_s(m_pszFrameRate, _T("LabProject ("));
+	_tcscpy_s(m_pszFrameRate, _T("2023112023 ("));
 }
 
 CGameFramework::~CGameFramework()
@@ -317,7 +317,7 @@ void CGameFramework::OnProcessingKeyboardMessage(HWND hWnd, UINT nMessageID, WPA
 					::PostQuitMessage(0);
 					break;
 				case VK_RETURN:
-					if (m_GameState == GameState::MainMenu) SetGameState(GameState::InGame);
+					if (m_GameState == GameState::MainMenu) SetGameState(GameState::GameMode);
 					break;
 				case VK_F1:
 				case VK_F2:
@@ -441,7 +441,7 @@ void CGameFramework::ReleaseObjects()
 
 void CGameFramework::ProcessInput()
 {
-	if (m_GameState == GameState::InGame)
+	if (m_GameState == GameState::GameMode)
 	{
 		static UCHAR pKeysBuffer[256];
 		bool bProcessedByScene = false;
@@ -485,11 +485,11 @@ void CGameFramework::ProcessInput()
 
 void CGameFramework::AnimateObjects()
 {
-	if (m_GameState == GameState::InGame)
+	if (m_GameState == GameState::GameMode)
 	{
 		float fTimeElapsed = m_GameTimer.GetTimeElapsed();
 
-		if (m_pScene) m_pScene->AnimateObjects(fTimeElapsed);
+		if (m_pScene) m_pScene->AnimateObjects(fTimeElapsed, m_pd3dCommandList);
 
 		m_pPlayer->Animate(fTimeElapsed, NULL);
 	}
@@ -556,7 +556,7 @@ void CGameFramework::FrameAdvance()
 
 	m_pd3dCommandList->OMSetRenderTargets(1, &d3dRtvCPUDescriptorHandle, TRUE, &d3dDsvCPUDescriptorHandle);
 
-	if (m_GameState == GameState::InGame)
+	if (m_GameState == GameState::GameMode)
 	{
 		if (m_pScene) m_pScene->Render(m_pd3dCommandList, m_pCamera);
 

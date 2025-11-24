@@ -10,7 +10,7 @@
 enum class GameState
 {
 	MainMenu,
-	InGame
+	GameMode
 };
 
 class CGameFramework
