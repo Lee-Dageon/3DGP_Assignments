@@ -119,6 +119,9 @@ public:
 		return NULL;
 	}
 
+	// 헬리콥터를 NULL로 설정하는 함수
+	void SetObject(int nIndex, CGameObject* pObject);
+
 protected:
 	CGameObject						**m_ppObjects = 0;
 	int								m_nObjects = 0;

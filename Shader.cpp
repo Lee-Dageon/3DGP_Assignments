@@ -459,6 +459,14 @@ void CObjectsShader::Render(ID3D12GraphicsCommandList *pd3dCommandList, CCamera 
 	}
 }
 
+void CObjectsShader::SetObject(int nIndex, CGameObject* pObject)
+{
+	if (nIndex >= 0 && nIndex < m_nObjects && m_ppObjects)
+	{
+		m_ppObjects[nIndex] = pObject;
+	}
+}
+
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //
 CPlayerShader::CPlayerShader()

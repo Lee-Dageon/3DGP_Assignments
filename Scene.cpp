@@ -379,6 +379,13 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 		}
 	}
 	// ==========================================
+
+	// 충돌한 헬리콥터 인덱스 배열 초기화
+	m_nCollidedHelicopters = 0;
+	m_nCollidedHelicoptersCapacity = 10;	//최대 충돌 헬리콥터 수
+	m_pCollidedHelicopters = new CollidedHelicopter[m_nCollidedHelicoptersCapacity];
+	m_fHelicopterRemovalDelay = 2.0f;  // 2초 후 제거
+
 }
 
 void CScene::ReleaseObjects()
@@ -467,6 +474,15 @@ void CScene::ReleaseObjects()
 		m_ppHelicopterAABBMeshes = NULL;
 	}
 	m_nHelicopterAABBMeshes = 0;
+
+	// 충돌한 헬리콥터 인덱스 배열 해제
+	if (m_pCollidedHelicopters)
+	{
+		delete[] m_pCollidedHelicopters;
+		m_pCollidedHelicopters = NULL;
+	}
+	m_nCollidedHelicopters = 0;
+	m_nCollidedHelicoptersCapacity = 0;
 
 
 	// Release Descriptor Heap Finally
@@ -973,9 +989,119 @@ void CScene::AnimateObjects(float fTimeElapsed)
 							// 헬리콥터는 정지 상태로 가정하고, 충돌 방향으로 약간 이동
 						}
 						// ==========================================
+
+						// 충돌한 헬리콥터 인덱스 저장 (제거는 나중에)
+						if (m_nCollidedHelicopters < m_nCollidedHelicoptersCapacity)
+						{
+							// 중복 체크 (같은 헬리콥터가 여러 번 추가되지 않도록)
+							bool bAlreadyAdded = false;
+							for (int k = 0; k < m_nCollidedHelicopters; k++)
+							{
+								if (m_pCollidedHelicopters[k].nIndex == i)
+								{
+									bAlreadyAdded = true;
+									break;
+								}
+							}
+
+							if (!bAlreadyAdded)
+							{
+								m_pCollidedHelicopters[m_nCollidedHelicopters].nIndex = i;
+								m_pCollidedHelicopters[m_nCollidedHelicopters].fCollisionTime = m_fTime;  // 현재 시간 저장
+								m_nCollidedHelicopters++;
+							}
+						}
+						// ==========================================
 					}
 				}
 			}
+
+			// ========== 충돌한 헬리콥터들 시간 체크 후 제거 ==========
+			if (m_nCollidedHelicopters > 0 && m_ppShaders && m_ppShaders[0])
+			{
+				CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
+				if (pObjectsShader)
+				{
+					// 제거할 헬리콥터 인덱스 배열
+					int* pIndicesToRemove = new int[m_nCollidedHelicopters];
+					int nIndicesToRemove = 0;
+
+					// 시간이 지난 헬리콥터 찾기
+					for (int k = 0; k < m_nCollidedHelicopters; k++)
+					{
+						float fTimeElapsed = m_fTime - m_pCollidedHelicopters[k].fCollisionTime;
+
+						// 충돌 후 일정 시간이 지났으면 제거 목록에 추가
+						if (fTimeElapsed >= m_fHelicopterRemovalDelay)
+						{
+							pIndicesToRemove[nIndicesToRemove++] = m_pCollidedHelicopters[k].nIndex;
+						}
+					}
+
+					// 제거할 헬리콥터가 있으면
+					if (nIndicesToRemove > 0)
+					{
+						// 인덱스를 내림차순으로 정렬 (큰 인덱스부터 제거)
+						for (int i = 0; i < nIndicesToRemove - 1; i++)
+						{
+							for (int j = 0; j < nIndicesToRemove - 1 - i; j++)
+							{
+								if (pIndicesToRemove[j] < pIndicesToRemove[j + 1])
+								{
+									int temp = pIndicesToRemove[j];
+									pIndicesToRemove[j] = pIndicesToRemove[j + 1];
+									pIndicesToRemove[j + 1] = temp;
+								}
+							}
+						}
+
+						// 큰 인덱스부터 제거
+						for (int k = 0; k < nIndicesToRemove; k++)
+						{
+							int nIndex = pIndicesToRemove[k];
+							CGameObject* pHelicopter = pObjectsShader->GetObject(nIndex);
+
+							if (pHelicopter)
+							{
+								// 헬리콥터 제거
+								pHelicopter->Release();
+								pObjectsShader->SetObject(nIndex, NULL);
+
+								// AABB 메시도 해제
+								if (nIndex < m_nHelicopterAABBMeshes && m_ppHelicopterAABBMeshes[nIndex])
+								{
+									m_ppHelicopterAABBMeshes[nIndex]->Release();
+									m_ppHelicopterAABBMeshes[nIndex] = NULL;
+								}
+							}
+						}
+
+						// 제거된 헬리콥터를 배열에서 제거
+						for (int k = 0; k < nIndicesToRemove; k++)
+						{
+							int nIndexToRemove = pIndicesToRemove[k];
+
+							// 배열에서 해당 인덱스 찾아서 제거
+							for (int i = 0; i < m_nCollidedHelicopters; i++)
+							{
+								if (m_pCollidedHelicopters[i].nIndex == nIndexToRemove)
+								{
+									// 배열에서 제거 (뒤의 요소들을 앞으로 이동)
+									for (int j = i; j < m_nCollidedHelicopters - 1; j++)
+									{
+										m_pCollidedHelicopters[j] = m_pCollidedHelicopters[j + 1];
+									}
+									m_nCollidedHelicopters--;
+									break;
+								}
+							}
+						}
+					}
+
+					delete[] pIndicesToRemove;
+				}
+			}
+			// ==========================================
 		}
 	}
 	// ==========================================

@@ -146,6 +146,19 @@ protected:
 	CAABBWireframeMesh* m_pPlayerAABBMesh = NULL;  // 플레이어 AABB 메시
 	CAABBWireframeMesh** m_ppHelicopterAABBMeshes = NULL;  // 헬리콥터 AABB 메시 배열
 	int m_nHelicopterAABBMeshes = 0;  // 헬리콥터 AABB 메시 개수
+
+	struct CollidedHelicopter
+	{
+		int nIndex;  // 헬리콥터 인덱스
+		float fCollisionTime;  // 충돌 발생 시간
+	};
+
+	// 충돌한 헬리콥터 인덱스 배열
+	CollidedHelicopter* m_pCollidedHelicopters = NULL;  // 충돌한 헬리콥터 인덱스 배열
+	int m_nCollidedHelicopters = 0;  // 충돌한 헬리콥터 개수
+	int m_nCollidedHelicoptersCapacity = 0;  // 배열 용량
+	float m_fHelicopterRemovalDelay = 0.0f;  // 충돌 후 제거까지 걸리는 시간 (초)
+
 protected:
 	ID3D12Device* m_pd3dDevice = NULL;  // 디바이스 저장용
 
