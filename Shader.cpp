@@ -688,7 +688,7 @@ D3D12_INPUT_LAYOUT_DESC CDebugShader::CreateInputLayout()
 	UINT nInputElementDescs = 1;
 	D3D12_INPUT_ELEMENT_DESC* pd3dInputElementDescs = new D3D12_INPUT_ELEMENT_DESC[nInputElementDescs];
 
-	// À§Ä¡¸¸ ÇÊ¿ä (AABB WireframeÀº À§Ä¡¸¸ »ç¿ë)
+	// ï¿½ï¿½Ä¡ï¿½ï¿½ ï¿½Ê¿ï¿½ (AABB Wireframeï¿½ï¿½ ï¿½ï¿½Ä¡ï¿½ï¿½ ï¿½ï¿½ï¿½)
 	pd3dInputElementDescs[0] = { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 };
 
 	D3D12_INPUT_LAYOUT_DESC d3dInputLayoutDesc;
@@ -701,8 +701,8 @@ D3D12_INPUT_LAYOUT_DESC CDebugShader::CreateInputLayout()
 D3D12_RASTERIZER_DESC CDebugShader::CreateRasterizerState()
 {
 	D3D12_RASTERIZER_DESC d3dRasterizerDesc = CShader::CreateRasterizerState();
-	d3dRasterizerDesc.FillMode = D3D12_FILL_MODE_WIREFRAME; // Wireframe ¸ðµå
-	d3dRasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // ¾ç¸é ¸ðµÎ ·»´õ¸µ
+	d3dRasterizerDesc.FillMode = D3D12_FILL_MODE_WIREFRAME; // Wireframe ï¿½ï¿½ï¿½
+	d3dRasterizerDesc.CullMode = D3D12_CULL_MODE_NONE; // ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 	return d3dRasterizerDesc;
 }
 
@@ -735,7 +735,7 @@ void CDebugShader::CreateShader(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandL
 	m_d3dPipelineStateDesc.BlendState = CreateBlendState();
 	m_d3dPipelineStateDesc.DepthStencilState = CreateDepthStencilState();
 	m_d3dPipelineStateDesc.SampleMask = UINT_MAX;
-	m_d3dPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // ¶óÀÎ Å¸ÀÔ
+	m_d3dPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE; // ï¿½ï¿½ï¿½ï¿½ Å¸ï¿½ï¿½
 	m_d3dPipelineStateDesc.NumRenderTargets = 1;
 	m_d3dPipelineStateDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
 	m_d3dPipelineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;

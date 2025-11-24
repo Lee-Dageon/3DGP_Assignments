@@ -910,6 +910,7 @@ void CScene::RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera
 	{
 		XMFLOAT3 playerMin, playerMax;
 		m_pPlayer->GetWorldAABB(playerMin, playerMax);
+
 		// ========== 여기에 스케일 다운 코드 추가 ==========
 		// 
 		// AABB 크기를 80%로 축소 (더 작게 보이게)
@@ -926,7 +927,7 @@ void CScene::RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera
 
 		playerMin = XMFLOAT3(center.x - size.x * 0.5f, center.y - size.y * 0.5f, center.z - size.z * 0.5f);
 		playerMax = XMFLOAT3(center.x + size.x * 0.5f, center.y + size.y * 0.5f, center.z + size.z * 0.5f);
-		
+
 		// ================================================
 		// AABB 업데이트
 		m_pPlayerAABBMesh->UpdateAABB(pd3dCommandList, playerMin, playerMax);
@@ -959,8 +960,35 @@ void CScene::RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera
 				CGameObject* pHelicopter = pObjectsShader->GetObject(i);
 				if (pHelicopter && m_ppHelicopterAABBMeshes[i])
 				{
+					pHelicopter->UpdateTransform(NULL);
+
+					//// ========== 디버깅: 헬리콥터 실제 위치 확인 ==========
+					//XMFLOAT3 heliPosition = pHelicopter->GetPosition();
+					//char debugStr[256];
+					//sprintf_s(debugStr, "Helicopter[%d] Position: (%.2f, %.2f, %.2f)\n",
+					//	i, heliPosition.x, heliPosition.y, heliPosition.z);
+					//OutputDebugStringA(debugStr);
+					//// ==========================================
+
 					XMFLOAT3 heliMin, heliMax;
 					pHelicopter->GetWorldAABB(heliMin, heliMax);
+
+					//// ========== 디버깅: 헬리콥터 AABB 값 출력 ==========
+					//sprintf_s(debugStr, "Helicopter[%d] AABB - Min: (%.2f, %.2f, %.2f), Max: (%.2f, %.2f, %.2f)\n",
+					//	i, heliMin.x, heliMin.y, heliMin.z, heliMax.x, heliMax.y, heliMax.z);
+					//OutputDebugStringA(debugStr);
+
+					// AABB 중심점 계산
+					XMFLOAT3 aabbCenter = XMFLOAT3(
+						(heliMin.x + heliMax.x) * 0.5f,
+						(heliMin.y + heliMax.y) * 0.5f,
+						(heliMin.z + heliMax.z) * 0.5f
+					);
+					//sprintf_s(debugStr, "  -> AABB Center: (%.2f, %.2f, %.2f), Position vs Center Diff: (%.2f, %.2f, %.2f)\n",
+					//	aabbCenter.x, aabbCenter.y, aabbCenter.z,
+					//	heliPosition.x - aabbCenter.x, heliPosition.y - aabbCenter.y, heliPosition.z - aabbCenter.z);
+					//OutputDebugStringA(debugStr);
+					// ==========================================
 
 					// AABB 업데이트
 					m_ppHelicopterAABBMeshes[i]->UpdateAABB(pd3dCommandList, heliMin, heliMax);

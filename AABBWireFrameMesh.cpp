@@ -8,22 +8,22 @@ CAABBWireframeMesh::CAABBWireframeMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
     m_xmf3Min = min;
     m_xmf3Max = max;
 
-    // AABB ¹Ú½ºÀÇ 8°³ ¸ğ¼­¸® Á¡ °è»ê
+    // AABB ë°•ìŠ¤ì˜ 8ê°œ ëª¨ì„œë¦¬ ì  ê³„ì‚°
     m_nVertices = 8;
     m_nType = VERTEXT_POSITION;
     m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_LINELIST;
 
     m_pxmf3Positions = new XMFLOAT3[m_nVertices];
 
-    // 8°³ ¸ğ¼­¸® Á¡ Á¤ÀÇ
-    // 0: min.x, min.y, min.z (¿ŞÂÊ ¾Æ·¡ ¾Õ)
-    // 1: max.x, min.y, min.z (¿À¸¥ÂÊ ¾Æ·¡ ¾Õ)
-    // 2: min.x, max.y, min.z (¿ŞÂÊ À§ ¾Õ)
-    // 3: max.x, max.y, min.z (¿À¸¥ÂÊ À§ ¾Õ)
-    // 4: min.x, min.y, max.z (¿ŞÂÊ ¾Æ·¡ µÚ)
-    // 5: max.x, min.y, max.z (¿À¸¥ÂÊ ¾Æ·¡ µÚ)
-    // 6: min.x, max.y, max.z (¿ŞÂÊ À§ µÚ)
-    // 7: max.x, max.y, max.z (¿À¸¥ÂÊ À§ µÚ)
+    // 8ê°œ ëª¨ì„œë¦¬ ì  ì •ì˜
+    // 0: min.x, min.y, min.z (ì™¼ìª½ ì•„ë˜ ì•)
+    // 1: max.x, min.y, min.z (ì˜¤ë¥¸ìª½ ì•„ë˜ ì•)
+    // 2: min.x, max.y, min.z (ì™¼ìª½ ìœ„ ì•)
+    // 3: max.x, max.y, min.z (ì˜¤ë¥¸ìª½ ìœ„ ì•)
+    // 4: min.x, min.y, max.z (ì™¼ìª½ ì•„ë˜ ë’¤)
+    // 5: max.x, min.y, max.z (ì˜¤ë¥¸ìª½ ì•„ë˜ ë’¤)
+    // 6: min.x, max.y, max.z (ì™¼ìª½ ìœ„ ë’¤)
+    // 7: max.x, max.y, max.z (ì˜¤ë¥¸ìª½ ìœ„ ë’¤)
 
     m_pxmf3Positions[0] = XMFLOAT3(min.x, min.y, min.z);
     m_pxmf3Positions[1] = XMFLOAT3(max.x, min.y, min.z);
@@ -34,7 +34,7 @@ CAABBWireframeMesh::CAABBWireframeMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
     m_pxmf3Positions[6] = XMFLOAT3(min.x, max.y, max.z);
     m_pxmf3Positions[7] = XMFLOAT3(max.x, max.y, max.z);
 
-    // AABB Áß½É°ú Å©±â °è»ê (CMeshÀÇ ¸â¹ö º¯¼ö ¾÷µ¥ÀÌÆ®)
+    // AABB ì¤‘ì‹¬ê³¼ í¬ê¸° ê³„ì‚° (CMeshì˜ ë©¤ë²„ ë³€ìˆ˜ ì—…ë°ì´íŠ¸)
     m_xmf3AABBCenter = XMFLOAT3(
         (min.x + max.x) * 0.5f,
         (min.y + max.y) * 0.5f,
@@ -46,7 +46,7 @@ CAABBWireframeMesh::CAABBWireframeMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
         (max.z - min.z) * 0.5f
     );
 
-    // Á¤Á¡ ¹öÆÛ »ı¼º
+    // ì •ì  ë²„í¼ ìƒì„±
     m_pd3dPositionBuffer = ::CreateBufferResource(pd3dDevice, pd3dCommandList, m_pxmf3Positions,
         sizeof(XMFLOAT3) * m_nVertices, D3D12_HEAP_TYPE_DEFAULT,
         D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, &m_pd3dPositionUploadBuffer);
@@ -55,30 +55,30 @@ CAABBWireframeMesh::CAABBWireframeMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
     m_d3dPositionBufferView.SizeInBytes = sizeof(XMFLOAT3) * m_nVertices;
     m_d3dPositionBufferView.StrideInBytes = sizeof(XMFLOAT3);
 
-    // ÀÎµ¦½º ¹öÆÛ »ı¼º (12°³ ¶óÀÎ = 24°³ ÀÎµ¦½º)
-    m_nIndices = 24; // 12°³ ¶óÀÎ * 2°³ ÀÎµ¦½º
+    // ì¸ë±ìŠ¤ ë²„í¼ ìƒì„± (12ê°œ ë¼ì¸ = 24ê°œ ì¸ë±ìŠ¤)
+    m_nIndices = 24; // 12ê°œ ë¼ì¸ * 2ê°œ ì¸ë±ìŠ¤
     m_pnIndices = new UINT[m_nIndices];
 
-    // ¹Ú½ºÀÇ 12°³ ¿§Áö Á¤ÀÇ
-    // ¹Ù´Ú 4°³ ¶óÀÎ
-    m_pnIndices[0] = 0; m_pnIndices[1] = 1;  // ¾Õ¸é ¾Æ·¡
-    m_pnIndices[2] = 1; m_pnIndices[3] = 3;  // ¾Õ¸é ¿À¸¥ÂÊ
-    m_pnIndices[4] = 3; m_pnIndices[5] = 2;  // ¾Õ¸é À§
-    m_pnIndices[6] = 2; m_pnIndices[7] = 0;  // ¾Õ¸é ¿ŞÂÊ
+    // ë°•ìŠ¤ì˜ 12ê°œ ì—£ì§€ ì •ì˜
+    // ë°”ë‹¥ 4ê°œ ë¼ì¸
+    m_pnIndices[0] = 0; m_pnIndices[1] = 1;  // ì•ë©´ ì•„ë˜
+    m_pnIndices[2] = 1; m_pnIndices[3] = 3;  // ì•ë©´ ì˜¤ë¥¸ìª½
+    m_pnIndices[4] = 3; m_pnIndices[5] = 2;  // ì•ë©´ ìœ„
+    m_pnIndices[6] = 2; m_pnIndices[7] = 0;  // ì•ë©´ ì™¼ìª½
 
-    // ÃµÀå 4°³ ¶óÀÎ
-    m_pnIndices[8] = 4; m_pnIndices[9] = 5;   // µÚ¸é ¾Æ·¡
-    m_pnIndices[10] = 5; m_pnIndices[11] = 7; // µÚ¸é ¿À¸¥ÂÊ
-    m_pnIndices[12] = 7; m_pnIndices[13] = 6; // µÚ¸é À§
-    m_pnIndices[14] = 6; m_pnIndices[15] = 4; // µÚ¸é ¿ŞÂÊ
+    // ì²œì¥ 4ê°œ ë¼ì¸
+    m_pnIndices[8] = 4; m_pnIndices[9] = 5;   // ë’¤ë©´ ì•„ë˜
+    m_pnIndices[10] = 5; m_pnIndices[11] = 7; // ë’¤ë©´ ì˜¤ë¥¸ìª½
+    m_pnIndices[12] = 7; m_pnIndices[13] = 6; // ë’¤ë©´ ìœ„
+    m_pnIndices[14] = 6; m_pnIndices[15] = 4; // ë’¤ë©´ ì™¼ìª½
 
-    // ¼¼·Î 4°³ ¶óÀÎ
-    m_pnIndices[16] = 0; m_pnIndices[17] = 4; // ¿ŞÂÊ ¾Æ·¡
-    m_pnIndices[18] = 1; m_pnIndices[19] = 5; // ¿À¸¥ÂÊ ¾Æ·¡
-    m_pnIndices[20] = 2; m_pnIndices[21] = 6; // ¿ŞÂÊ À§
-    m_pnIndices[22] = 3; m_pnIndices[23] = 7; // ¿À¸¥ÂÊ À§
+    // ì„¸ë¡œ 4ê°œ ë¼ì¸
+    m_pnIndices[16] = 0; m_pnIndices[17] = 4; // ì™¼ìª½ ì•„ë˜
+    m_pnIndices[18] = 1; m_pnIndices[19] = 5; // ì˜¤ë¥¸ìª½ ì•„ë˜
+    m_pnIndices[20] = 2; m_pnIndices[21] = 6; // ì™¼ìª½ ìœ„
+    m_pnIndices[22] = 3; m_pnIndices[23] = 7; // ì˜¤ë¥¸ìª½ ìœ„
 
-    // ÀÎµ¦½º ¹öÆÛ »ı¼º
+    // ì¸ë±ìŠ¤ ë²„í¼ ìƒì„±
     m_pd3dIndexBuffer = ::CreateBufferResource(pd3dDevice, pd3dCommandList, m_pnIndices,
         sizeof(UINT) * m_nIndices, D3D12_HEAP_TYPE_DEFAULT,
         D3D12_RESOURCE_STATE_INDEX_BUFFER, &m_pd3dIndexUploadBuffer);
@@ -100,7 +100,7 @@ void CAABBWireframeMesh::UpdateAABB(ID3D12GraphicsCommandList* pd3dCommandList,
     m_xmf3Min = min;
     m_xmf3Max = max;
 
-    // AABB Áß½É°ú Å©±â ¾÷µ¥ÀÌÆ®
+    // AABB ì¤‘ì‹¬ê³¼ í¬ê¸° ì—…ë°ì´íŠ¸
     m_xmf3AABBCenter = XMFLOAT3(
         (min.x + max.x) * 0.5f,
         (min.y + max.y) * 0.5f,
@@ -112,10 +112,10 @@ void CAABBWireframeMesh::UpdateAABB(ID3D12GraphicsCommandList* pd3dCommandList,
         (max.z - min.z) * 0.5f
     );
 
-    // ¹öÆÛ ¾÷µ¥ÀÌÆ® (·ÎÄÃ ¹è¿­ »ç¿ë)
+    // ë²„í…ìŠ¤ ì—…ë°ì´íŠ¸ (ë²„í…ìŠ¤ ë°°ì—´ ì—…ë°ì´íŠ¸)
     if (m_pd3dPositionUploadBuffer && m_nVertices == 8)
     {
-        // ·ÎÄÃ ¹è¿­¿¡ Á¤Á¡ µ¥ÀÌÅÍ ÀúÀå
+        // ë²„í…ìŠ¤ ë°°ì—´ì— 8ê°œ ëª¨ì„œë¦¬ ì  ìƒì„±
         XMFLOAT3 positions[8];
         positions[0] = XMFLOAT3(min.x, min.y, min.z);
         positions[1] = XMFLOAT3(max.x, min.y, min.z);
@@ -135,7 +135,17 @@ void CAABBWireframeMesh::UpdateAABB(ID3D12GraphicsCommandList* pd3dCommandList,
             memcpy(pBufferDataBegin, positions, sizeof(XMFLOAT3) * 8);
             m_pd3dPositionUploadBuffer->Unmap(0, NULL);
 
+            // ë¦¬ì†ŒìŠ¤ ìƒíƒœë¥¼ COPY_DESTë¡œ ì „í™˜ (CopyResource ì „ì— í•„ìš”)
+            ::SynchronizeResourceTransition(pd3dCommandList, m_pd3dPositionBuffer,
+                D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER,
+                D3D12_RESOURCE_STATE_COPY_DEST);
+
             pd3dCommandList->CopyResource(m_pd3dPositionBuffer, m_pd3dPositionUploadBuffer);
+
+            // ë¦¬ì†ŒìŠ¤ ìƒíƒœë¥¼ VERTEX_AND_CONSTANT_BUFFERë¡œ ë‹¤ì‹œ ì „í™˜
+            ::SynchronizeResourceTransition(pd3dCommandList, m_pd3dPositionBuffer,
+                D3D12_RESOURCE_STATE_COPY_DEST,
+                D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
         }
     }
 }
