@@ -505,6 +505,16 @@ D3D12_SHADER_BYTECODE CPlayerShader::CreatePixelShader()
 	return(CShader::CompileShaderFromFile(L"Shaders.hlsl", "PSStandard", "ps_5_1", &m_pd3dPixelShaderBlob));
 }
 
+D3D12_BLEND_DESC CPlayerShader::CreateBlendState()
+{
+	D3D12_BLEND_DESC d3dBlendDesc = CShader::CreateBlendState();
+	d3dBlendDesc.RenderTarget[0].BlendEnable = TRUE;
+	d3dBlendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;  // 새 색상을 그대로 사용
+	d3dBlendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;  // 배경 색상을 그대로 사용
+	d3dBlendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;  // 더하기
+	return d3dBlendDesc;
+}
+
 void CPlayerShader::CreateShader(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList, ID3D12RootSignature *pd3dGraphicsRootSignature)
 {
 	m_nPipelineStates = 1;
