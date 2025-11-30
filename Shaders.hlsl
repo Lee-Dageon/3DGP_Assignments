@@ -387,8 +387,8 @@ VS_WATER_OUTPUT VSWater(VS_WATER_INPUT input)
     output.position = mul(mul(float4(output.positionW, 1.0f), gmtxView), gmtxProjection);
 	
 	// 타일링: UV 좌표를 곱해서 텍스처를 반복
-	// 값이 클수록 더 많이 반복됨 (예: 10.0 = 10x10 타일)
-    float fTileScale = 80.0f; // 타일링 배수 (원하는 만큼 조정 가능)
+	// 값이 클수록 더 많이 반복됨
+    float fTileScale = 80.0f; // 타일링 배수
     float2 tiledUV = input.uv * fTileScale;
 	
 	// 시간에 따라 UV 이동 (물 효과)
@@ -446,4 +446,82 @@ float4 PSDebug(PS_DEBUG_INPUT input) : SV_TARGET
 {
     // 고정 색상 반환 (빨간색)
     return float4(1.0f, 0.0f, 0.0f, 1.0f);
+}
+
+
+//-------------------------------------------------------------------------------------------------------------------------------------------------
+// 스파클 셰이더
+struct VS_SPARKLE_INPUT
+{
+    float3 position : POSITION; // 월드 좌표 점 위치
+};
+
+struct GS_SPARKLE_INPUT
+{
+    float3 position : POSITION; // VS에서 전달된 월드 공간 위치
+};
+
+struct PS_SPARKLE_INPUT
+{
+    float4 position : SV_POSITION; // 최종 클립 공간 위치
+    float2 uv : TEXCOORD; // 텍스처 UV 좌표
+};
+
+// Vertex Shader: 위치만 전달
+GS_SPARKLE_INPUT VSSparkle(VS_SPARKLE_INPUT input)
+{
+    GS_SPARKLE_INPUT output;
+    output.position = input.position;
+    return output;
+}
+
+// Geometry Shader: 점을 사각형으로 확장
+[maxvertexcount(4)]
+void GSSparkle(point GS_SPARKLE_INPUT input[1], inout TriangleStream<PS_SPARKLE_INPUT> outputStream)
+{
+    // 스파클 크기 (임시로 고정값)
+    float2 size = float2(1.0f, 1.0f);
+    
+    // 카메라 방향 벡터 추출
+    float3 up = normalize(gmtxInverseView._21_22_23);
+    float3 right = normalize(gmtxInverseView._11_12_13);
+    
+    // 사각형의 네 꼭짓점 계산
+    float3 positions[4];
+    positions[0] = input[0].position + (-right * size.x) + (up * size.y); // Top-Left
+    positions[1] = input[0].position + (right * size.x) + (up * size.y); // Top-Right
+    positions[2] = input[0].position + (-right * size.x) - (up * size.y); // Bottom-Left
+    positions[3] = input[0].position + (right * size.x) - (up * size.y); // Bottom-Right
+    
+    // UV 좌표
+    float2 uvs[4] =
+    {
+        float2(0.0f, 0.0f),
+        float2(1.0f, 0.0f),
+        float2(0.0f, 1.0f),
+        float2(1.0f, 1.0f)
+    };
+    
+    PS_SPARKLE_INPUT output;
+    
+    // 4개 정점을 Triangle Strip으로 출력
+    [unroll]
+    for (int i = 0; i < 4; i++)
+    {
+        output.position = float4(positions[i], 1.0f);
+        output.position = mul(output.position, gmtxView);
+        output.position = mul(output.position, gmtxProjection);
+        output.uv = uvs[i];
+        outputStream.Append(output);
+    }
+    
+    outputStream.RestartStrip();
+}
+
+// Pixel Shader: 단순 색상 출력
+float4 PSSparkle(PS_SPARKLE_INPUT input) : SV_TARGET
+{
+    // 임시로 흰색 출력 
+	// (나중에 텍스처나 그라데이션으로 변경)
+    return float4(1.0f, 1.0f, 1.0f, 1.0f);
 }

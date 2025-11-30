@@ -10,6 +10,7 @@
 #include "Mesh.h"
 #include "WaterShader.h"
 #include "AABBWireframeMesh.h"
+#include "SparkleShader.h"
 
 
 #define MAX_LIGHTS			16 
@@ -107,7 +108,7 @@ protected:
 	
 
 	protected:
-	ID3D12RootSignature*					m_pd3dGraphicsRootSignature = NULL;
+	ID3D12RootSignature*				m_pd3dGraphicsRootSignature = NULL;
 
 	int									m_nGameObjects = 0;
 	CGameObject							**m_ppGameObjects = NULL;
@@ -123,6 +124,9 @@ protected:
 
 	CBillboardShader*					m_pBillboardShader = NULL; // Added for billboard shader
 	CTexture*							m_pBillboardTexture = NULL; // Added for billboard texture
+
+	CSparkleShader*						m_pSparkleShader = NULL;  // 스파클 셰이더
+	CGameObject*						m_pSparkleObject = NULL;     // 스파클 객체
 
 	LIGHT								*m_pLights = NULL;
 	int									m_nLights = 0;

@@ -8,6 +8,7 @@
 #include "FullScreenMesh.h"
 #include "Shader.h"
 #include "WaterShader.h"
+#include "SparkleShader.h"
 
 CDescriptorHeap* CScene::m_pDescriptorHeap = NULL;
 
@@ -332,6 +333,36 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 
 	m_ppBillboardObjects[0] = pBillboardObject;
 
+	// ========== 스파클 테스트 추가 ==========
+	// 테스트용: 1개 점만 생성
+	XMFLOAT3 testSparklePositions[1] = {
+		XMFLOAT3(920.0f, 745.0f, 1270.0f) // 카메라 앞에 보이도록
+	};
+
+	CPointMesh* pSparkleMesh = new CPointMesh(pd3dDevice, pd3dCommandList, 1, testSparklePositions);
+
+	// 스파클 셰이더 생성
+	m_pSparkleShader = new CSparkleShader();
+	m_pSparkleShader->AddRef();
+	m_pSparkleShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
+
+	// 스파클 객체 생성
+	m_pSparkleObject = new CGameObject(1, 1);
+	m_pSparkleObject->SetMesh(0, pSparkleMesh);
+
+	// 월드 변환 행렬을 Identity로 설정
+
+	XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4Transform, mtxIdentity);
+	XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4World, mtxIdentity);
+	m_pSparkleObject->UpdateTransform(NULL);
+
+	// 머티리얼 설정
+	CMaterial* pSparkleMaterial = new CMaterial();
+	pSparkleMaterial->SetShader(m_pSparkleShader);
+	// 텍스처는 나중에 추가 (일단 없어도 됨)
+	m_pSparkleObject->SetMaterial(0, pSparkleMaterial);
+	// ======================================
+
 	CreateShaderVariables(pd3dDevice, pd3dCommandList);
 
 	/////////////////////// 호수 생성 코드 ///////////////////////
@@ -426,13 +457,29 @@ void CScene::ReleaseObjects()
 	m_pWaterShader = NULL;
 	m_pWaterTexture = NULL;
 
-	// 변경:
+	// 빌보드 해제
 	if (m_ppBillboardObjects)
 	{
 		if (m_ppBillboardObjects[0]) {
 			m_ppBillboardObjects[0]->Release();
 		}
 		delete[] m_ppBillboardObjects;
+	}
+
+	// Sparkle Object Release
+	if (m_pSparkleObject)
+	{
+		m_pSparkleObject->Release();
+		m_pSparkleObject = NULL;
+	}
+
+	//Sparkle Shader Release
+	if (m_pSparkleShader)
+	{
+		m_pSparkleShader->ReleaseShaderVariables();
+		m_pSparkleShader->ReleaseObjects();
+		m_pSparkleShader->Release();
+		m_pSparkleShader = NULL;
 	}
 
 	if (m_ppGameObjects)
@@ -1146,7 +1193,9 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		if (m_pTerrain) m_pTerrain->Render(pd3dCommandList, pCamera);
 
 		// 3D objects rendering
-		if (m_ppShaders[0]) m_ppShaders[0]->Render(pd3dCommandList, pCamera);
+		if (m_ppShaders[0]) {
+			m_ppShaders[0]->Render(pd3dCommandList, pCamera);
+		}
 
 		// 플레이어를 렌더링
 		if (m_pPlayer) m_pPlayer->Render(pd3dCommandList, pCamera);
@@ -1178,6 +1227,13 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		{
 			m_ppBillboardObjects[0]->Render(pd3dCommandList, pCamera);
 		}
+
+		// ========== 스파클 렌더링 추가 ==========
+		if (m_pSparkleObject)
+		{
+			m_pSparkleObject->Render(pd3dCommandList, pCamera);
+		}
+		// ======================================
 
 		// AABB 박스 렌더링 (디버그용)
 	//	RenderAABBBoxes(pd3dCommandList, pCamera);
