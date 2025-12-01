@@ -193,6 +193,63 @@ void CScene::BuildDefaultLightsAndMaterials()
 	m_pLights[3].m_fTheta = (float)cos(XMConvertToRadians(30.0f));
 }
 
+void CScene::CreateSparkleParticles(int nParticles)
+{
+	// 기존 파티클 해제
+	if (m_pSparkleParticles)
+	{
+		delete[] m_pSparkleParticles;
+		m_pSparkleParticles = NULL;
+	}
+
+	m_nSparkleParticles = nParticles;
+	m_pSparkleParticles = new SparkleParticle[nParticles];
+
+	// 구 표면에 균등 분포로 점 생성
+	// Fibonacci 방식 사용 (간단하고 효율적)
+	float goldenAngle = 3.14159265359f * (3.0f - sqrt(5.0f)); // 황금각
+
+	for (int i = 0; i < nParticles; i++)
+	{
+		float theta = goldenAngle * i; // 각도
+		float y = 1.0f - (2.0f * i) / (nParticles - 1.0f); // -1 ~ 1
+		float radius = sqrt(1.0f - y * y); // 구면 반지름
+
+		// 구면 좌표를 3D 좌표로 변환
+		XMFLOAT3 direction = XMFLOAT3(
+			cos(theta) * radius,
+			y,
+			sin(theta) * radius
+		);
+
+		// 정규화
+		float length = sqrt(direction.x * direction.x +
+			direction.y * direction.y +
+			direction.z * direction.z);
+		if (length > 0.001f)
+		{
+			direction.x /= length;
+			direction.y /= length;
+			direction.z /= length;
+		}
+
+		// ========== 수정 부분 ==========
+		// 구 표면에 점 배치 (초기 반지름 사용)
+		float initialRadius = 10.0f; // 테스트용 작은 반지름
+		m_pSparkleParticles[i].position = XMFLOAT3(
+			m_xmf3SparkleCenter.x + direction.x * initialRadius,
+			m_xmf3SparkleCenter.y + direction.y * initialRadius,
+			m_xmf3SparkleCenter.z + direction.z * initialRadius
+		);
+		// ===============================
+		m_pSparkleParticles[i].direction = direction;
+		m_pSparkleParticles[i].speed = 50.0f + (rand() % 50); // 50~100 속도
+		m_pSparkleParticles[i].lifeTime = 0.0f;
+		m_pSparkleParticles[i].maxDistance = m_fSparkleMaxRadius;
+	}
+}
+
+
 // 빌드 오브젝트
 void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
 {
@@ -334,12 +391,18 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 	m_ppBillboardObjects[0] = pBillboardObject;
 
 	// ========== 스파클 테스트 추가 ==========
-	// 테스트용: 1개 점만 생성
-	XMFLOAT3 testSparklePositions[1] = {
-		XMFLOAT3(920.0f, 745.0f, 1270.0f) // 카메라 앞에 보이도록
-	};
+	// 구 표면에 점 생성
+	CreateSparkleParticles(200); // 200개 점 생성 (테스트용)
 
-	CPointMesh* pSparkleMesh = new CPointMesh(pd3dDevice, pd3dCommandList, 1, testSparklePositions);
+	// 점 위치 배열 생성
+	XMFLOAT3* pSparklePositions = new XMFLOAT3[m_nSparkleParticles];
+	for (int i = 0; i < m_nSparkleParticles; i++)
+	{
+		pSparklePositions[i] = m_pSparkleParticles[i].position;
+	}
+
+	CPointMesh* pSparkleMesh = new CPointMesh(pd3dDevice, pd3dCommandList,
+		m_nSparkleParticles, pSparklePositions);
 
 	// 스파클 셰이더 생성
 	m_pSparkleShader = new CSparkleShader();

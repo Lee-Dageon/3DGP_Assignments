@@ -97,6 +97,8 @@ public:
     void Render(ID3D12GraphicsCommandList *pd3dCommandList, CCamera *pCamera=NULL);
 
 	void ReleaseUploadBuffers();
+	
+	void CreateSparkleParticles(int nParticles);
 
 	CPlayer								*m_pPlayer = NULL;
 
@@ -185,6 +187,24 @@ public:
 	static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUCbvDescriptorNextHandle() { return(m_pDescriptorHeap->m_d3dCbvGPUDescriptorNextHandle); }
 	static D3D12_CPU_DESCRIPTOR_HANDLE GetCPUSrvDescriptorStartHandle() { return(m_pDescriptorHeap->m_d3dSrvCPUDescriptorStartHandle); }
 	static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUSrvDescriptorStartHandle() { return(m_pDescriptorHeap->m_d3dSrvGPUDescriptorStartHandle); }
+
+private:
+	// Scene.h의 private 멤버 변수 섹션에 추가
+	struct SparkleParticle
+	{
+		XMFLOAT3 position;      // 현재 위치
+		XMFLOAT3 direction;      // 퍼져나가는 방향 (정규화된 벡터)
+		float speed;            // 속도
+		float lifeTime;         // 생명주기 (0.0 ~ 1.0)
+		float maxDistance;      // 최대 거리
+	};
+
+	SparkleParticle* m_pSparkleParticles = NULL;
+	int m_nSparkleParticles = 0;
+	XMFLOAT3 m_xmf3SparkleCenter = XMFLOAT3(920.0f, 745.0f, 1270.0f); // 중심점
+	float m_fSparkleRadius = 0.0f; // 초기 반지름
+	float m_fSparkleMaxRadius = 100.0f; // 최대 반지름
+	float m_fSparkleTime = 0.0f; // 경과 시간
 
 	// AABB 디버깅 function
 public:

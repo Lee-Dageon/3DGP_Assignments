@@ -480,7 +480,7 @@ GS_SPARKLE_INPUT VSSparkle(VS_SPARKLE_INPUT input)
 void GSSparkle(point GS_SPARKLE_INPUT input[1], inout TriangleStream<PS_SPARKLE_INPUT> outputStream)
 {
     // 스파클 크기 (임시로 고정값)
-    float2 size = float2(1.0f, 1.0f);
+    float2 size = float2(0.5f, 0.5f);
     
     // 카메라 방향 벡터 추출
     float3 up = normalize(gmtxInverseView._21_22_23);
