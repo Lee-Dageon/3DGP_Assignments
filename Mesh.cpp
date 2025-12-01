@@ -760,6 +760,53 @@ CPointMesh::CPointMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3d
 	m_d3dPositionBufferView.StrideInBytes = sizeof(XMFLOAT3);
 }
 
+// Mesh.cpp의 CPointMesh 섹션에 추가
+void CPointMesh::UpdatePositions(ID3D12GraphicsCommandList* pd3dCommandList,
+	XMFLOAT3* pxmf3Positions, int nPoints)
+{
+	// 점 개수 확인
+	if (nPoints != m_nVertices || !m_pxmf3Positions)
+	{
+		return;
+	}
+
+	// CPU 데이터 업데이트
+	memcpy(m_pxmf3Positions, pxmf3Positions, sizeof(XMFLOAT3) * m_nVertices);
+
+	// GPU 버퍼 업데이트
+	if (m_pd3dPositionUploadBuffer && m_pd3dPositionBuffer)
+	{
+		// ========== 리소스 상태 전환: VERTEX_AND_CONSTANT_BUFFER -> COPY_DEST ==========
+		D3D12_RESOURCE_BARRIER d3dResourceBarrier;
+		::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));
+		d3dResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+		d3dResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+		d3dResourceBarrier.Transition.pResource = m_pd3dPositionBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+		// =================================================================================
+
+		D3D12_SUBRESOURCE_DATA d3dSubResourceData;
+		d3dSubResourceData.pData = m_pxmf3Positions;
+		d3dSubResourceData.RowPitch = sizeof(XMFLOAT3) * m_nVertices;
+		d3dSubResourceData.SlicePitch = d3dSubResourceData.RowPitch;
+
+		// 업로드 버퍼에서 디폴트 버퍼로 복사
+		UpdateSubresources(pd3dCommandList,
+			m_pd3dPositionBuffer,
+			m_pd3dPositionUploadBuffer,
+			0, 0, 1, &d3dSubResourceData);
+
+		// ========== 리소스 상태 전환: COPY_DEST -> VERTEX_AND_CONSTANT_BUFFER ==========
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
+		pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+		// =================================================================================
+	}
+}
+
 CPointMesh::~CPointMesh()
 {
 }

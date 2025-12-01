@@ -235,7 +235,7 @@ void CScene::CreateSparkleParticles(int nParticles)
 
 		// ========== 수정 부분 ==========
 		// 구 표면에 점 배치 (초기 반지름 사용)
-		float initialRadius = 10.0f; // 테스트용 작은 반지름
+		float initialRadius = 0.0f; // 테스트용 작은 반지름
 		m_pSparkleParticles[i].position = XMFLOAT3(
 			m_xmf3SparkleCenter.x + direction.x * initialRadius,
 			m_xmf3SparkleCenter.y + direction.y * initialRadius,
@@ -246,6 +246,28 @@ void CScene::CreateSparkleParticles(int nParticles)
 		m_pSparkleParticles[i].speed = 50.0f + (rand() % 50); // 50~100 속도
 		m_pSparkleParticles[i].lifeTime = 0.0f;
 		m_pSparkleParticles[i].maxDistance = m_fSparkleMaxRadius;
+	}
+}
+
+// 스파클 파티클 위치 버퍼 업데이트
+void CScene::UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList)
+{
+	if (m_pSparkleParticles && m_nSparkleParticles > 0 &&
+		m_pSparkleObject && m_pSparkleObject->m_ppMeshes && m_pSparkleObject->m_ppMeshes[0])
+	{
+		CPointMesh* pMesh = (CPointMesh*)m_pSparkleObject->m_ppMeshes[0];  // 직접 접근
+
+		// 위치 배열 준비
+		XMFLOAT3* pPositions = new XMFLOAT3[m_nSparkleParticles];
+		for (int i = 0; i < m_nSparkleParticles; i++)
+		{
+			pPositions[i] = m_pSparkleParticles[i].position;
+		}
+
+		// 버퍼 업데이트
+		pMesh->UpdatePositions(pd3dCommandList, pPositions, m_nSparkleParticles);
+
+		delete[] pPositions;
 	}
 }
 
@@ -424,6 +446,9 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 	pSparkleMaterial->SetShader(m_pSparkleShader);
 	// 텍스처는 나중에 추가 (일단 없어도 됨)
 	m_pSparkleObject->SetMaterial(0, pSparkleMaterial);
+
+	m_fSparkleTime = 0.0f; // 초기화
+
 	// ======================================
 
 	CreateShaderVariables(pd3dDevice, pd3dCommandList);
@@ -884,6 +909,52 @@ void CScene::AnimateObjects(float fTimeElapsed)
 		m_pWaterShader->SetTime(m_fTime);
 	}
 
+	// ========== 스파클 애니메이션 업데이트 ==========
+	if (m_pSparkleParticles && m_nSparkleParticles > 0)
+	{
+		m_fSparkleTime += fTimeElapsed;
+
+		// 각 파티클 위치 업데이트
+		for (int i = 0; i < m_nSparkleParticles; i++)
+		{
+			SparkleParticle& particle = m_pSparkleParticles[i];
+
+			// 거리 계산 (시간에 따라 증가)
+			// 초기 반지름(10.0f)에서 시작해서 최대 반지름까지
+			float initialRadius = 0.0f;
+			float distance = initialRadius + (particle.speed * m_fSparkleTime);
+
+			// 최대 거리 제한
+			if (distance > particle.maxDistance)
+			{
+				distance = particle.maxDistance;
+			}
+
+			// 새 위치 계산 (중심 + 방향 * 거리)
+			particle.position.x = m_xmf3SparkleCenter.x +
+				particle.direction.x * distance;
+			particle.position.y = m_xmf3SparkleCenter.y +
+				particle.direction.y * distance;
+			particle.position.z = m_xmf3SparkleCenter.z +
+				particle.direction.z * distance;
+
+			// 생명주기 업데이트 (0.0 ~ 1.0)
+			particle.lifeTime = m_fSparkleTime / 5.0f; // 5초에 걸쳐 0~1
+			if (particle.lifeTime > 1.0f)
+			{
+				particle.lifeTime = 1.0f;
+			}
+
+			//// 디버깅 출력 추가
+			//char debugStr[256];
+			//sprintf_s(debugStr, "Particle[0] - Speed: %.2f, MaxDist: %.2f, CurrentDist: %.2f\n",
+			//	particle.speed, particle.maxDistance, distance);
+			//OutputDebugStringA(debugStr);
+		}
+	}
+
+	// ==========================================
+
 	// ========== 헬리콥터들이 플레이어를 바라보도록 회전 ==========
 	if (m_pPlayer && m_ppShaders && m_ppShaders[0])
 	{
@@ -937,7 +1008,7 @@ void CScene::AnimateObjects(float fTimeElapsed)
 		m_pPlayer->GetWorldAABB(playerMin, playerMax);
 
 		// ========== 여기에 스케일 다운 코드 추가 ==========
-		// AABB 크기를 80%로 축소 (더 작게 보이게)
+		// AABB 크기를 축소 (더 작게 보이게)
 		XMFLOAT3 center = XMFLOAT3(
 			(playerMin.x + playerMax.x) * 0.5f,
 			(playerMin.y + playerMax.y) * 0.5f,
@@ -1291,12 +1362,19 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 			m_ppBillboardObjects[0]->Render(pd3dCommandList, pCamera);
 		}
 
+		// ========== 스파클 버퍼 업데이트 ==========
+		UpdateSparkleBuffer(pd3dCommandList);
+		// ==========================================
+
 		// ========== 스파클 렌더링 추가 ==========
 		if (m_pSparkleObject)
 		{
 			m_pSparkleObject->Render(pd3dCommandList, pCamera);
 		}
 		// ======================================
+
+
+
 
 		// AABB 박스 렌더링 (디버그용)
 	//	RenderAABBBoxes(pd3dCommandList, pCamera);

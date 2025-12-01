@@ -230,7 +230,12 @@ public:
 	virtual ~CPointMesh();
 
 	virtual void Render(ID3D12GraphicsCommandList* pd3dCommandList, int nSubSet);
+	
+	// 위치 업데이트
+	virtual void UpdatePositions(ID3D12GraphicsCommandList* pd3dCommandList,
+		XMFLOAT3* pxmf3Positions, int nPoints);
 };
+
 // Billboard Mesh for Geometry Shader
 struct BillboardVertex
 {

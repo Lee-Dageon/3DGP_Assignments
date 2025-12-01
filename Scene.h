@@ -100,12 +100,15 @@ public:
 	
 	void CreateSparkleParticles(int nParticles);
 
-	CPlayer								*m_pPlayer = NULL;
+	void UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList);
+
+
+	CPlayer* m_pPlayer = NULL;
 
 protected:
 	CGameFramework						*m_pGameFramework = NULL;
 
-		CGameObject*					m_pMainMenuObject = NULL;
+	CGameObject*					m_pMainMenuObject = NULL;
 
 	
 
@@ -203,7 +206,7 @@ private:
 	int m_nSparkleParticles = 0;
 	XMFLOAT3 m_xmf3SparkleCenter = XMFLOAT3(920.0f, 745.0f, 1270.0f); // 중심점
 	float m_fSparkleRadius = 0.0f; // 초기 반지름
-	float m_fSparkleMaxRadius = 100.0f; // 최대 반지름
+	float m_fSparkleMaxRadius = 10.0f; // 최대 반지름
 	float m_fSparkleTime = 0.0f; // 경과 시간
 
 	// AABB 디버깅 function
