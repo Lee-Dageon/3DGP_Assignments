@@ -697,7 +697,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dDescriptorRanges[10].RegisterSpace = 0;
 	pd3dDescriptorRanges[10].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-	D3D12_ROOT_PARAMETER pd3dRootParameters[14];
+	D3D12_ROOT_PARAMETER pd3dRootParameters[15];
 
 	pd3dRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	pd3dRootParameters[0].Descriptor.ShaderRegister = 1; //Camera
@@ -759,7 +759,8 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[11].DescriptorTable.NumDescriptorRanges = 1;
 	pd3dRootParameters[11].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[8]);
 	pd3dRootParameters[11].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-
+	
+	// 빌보드 텍스처 파라미터 추가
 	pd3dRootParameters[12].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 	pd3dRootParameters[12].DescriptorTable.NumDescriptorRanges = 1;
 	pd3dRootParameters[12].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[9]);
@@ -771,6 +772,12 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[13].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[10]);
 	pd3dRootParameters[13].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 
+	// 스파클 상수 버퍼 파라미터 추가
+	pd3dRootParameters[14].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	pd3dRootParameters[14].Descriptor.ShaderRegister = 3; // register(b3)
+	pd3dRootParameters[14].Descriptor.RegisterSpace = 0;
+	pd3dRootParameters[14].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+	
 	D3D12_STATIC_SAMPLER_DESC pd3dSamplerDescs[2];
 
 	pd3dSamplerDescs[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
@@ -820,10 +827,19 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 
 void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
 {
+	// Create Lights Constant Buffer
 	UINT ncbElementBytes = ((sizeof(LIGHTS) + 255) & ~255); //256 
 	m_pd3dcbLights = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL, ncbElementBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
 
 	m_pd3dcbLights->Map(0, NULL, (void**)&m_pcbMappedLights);
+
+	// 스파클 상수 버퍼 생성
+	UINT ncbSparkleBytes = ((sizeof(SparkleConstantBuffer) + 255) & ~255);
+	m_pd3dcbSparkle = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL,
+		ncbSparkleBytes, D3D12_HEAP_TYPE_UPLOAD,
+		D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
+
+	m_pd3dcbSparkle->Map(0, NULL, (void**)&m_pcbMappedSparkle);
 }
 
 void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
@@ -831,6 +847,13 @@ void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
 	::memcpy(m_pcbMappedLights->m_pLights, m_pLights, sizeof(LIGHT) * m_nLights);
 	::memcpy(&m_pcbMappedLights->m_xmf4GlobalAmbient, &m_xmf4GlobalAmbient, sizeof(XMFLOAT4));
 	::memcpy(&m_pcbMappedLights->m_nLights, &m_nLights, sizeof(int));
+
+	// 스파클 상수 버퍼 업데이트
+	if (m_pcbMappedSparkle)
+	{
+		m_pcbMappedSparkle->center = m_xmf3SparkleCenter;
+		m_pcbMappedSparkle->maxDistance = m_fSparkleMaxRadius;
+	}
 }
 
 void CScene::ReleaseShaderVariables()
@@ -843,6 +866,14 @@ void CScene::ReleaseShaderVariables()
 
 	if (m_pTerrain) m_pTerrain->ReleaseShaderVariables();
 	if (m_pSkyBox) m_pSkyBox->ReleaseShaderVariables();
+
+	// 스파클 상수 버퍼 해제
+	if (m_pd3dcbSparkle)
+	{
+		m_pd3dcbSparkle->Unmap(0, NULL);
+		m_pd3dcbSparkle->Release();
+		m_pd3dcbSparkle = NULL;
+	}
 }
 
 void CScene::ReleaseUploadBuffers()
@@ -1369,11 +1400,17 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		// ========== 스파클 렌더링 추가 ==========
 		if (m_pSparkleObject)
 		{
+			// 스파클 상수 버퍼 바인딩
+			if (m_pd3dcbSparkle)
+			{
+				D3D12_GPU_VIRTUAL_ADDRESS d3dcbSparkleGpuVirtualAddress =
+					m_pd3dcbSparkle->GetGPUVirtualAddress();
+				pd3dCommandList->SetGraphicsRootConstantBufferView(14, d3dcbSparkleGpuVirtualAddress);
+			}
+
 			m_pSparkleObject->Render(pd3dCommandList, pCamera);
 		}
 		// ======================================
-
-
 
 
 		// AABB 박스 렌더링 (디버그용)

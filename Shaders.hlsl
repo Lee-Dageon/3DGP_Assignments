@@ -13,13 +13,19 @@ cbuffer cbCameraInfo : register(b1)
 	matrix					gmtxInverseView : packoffset(c8);
 	float3					gvCameraPosition : packoffset(c12);
 };
-
+// 게임 오브젝트 관련 상수 버퍼(월드 행렬, 재질, 텍스처 마스크 등)
 cbuffer cbGameObjectInfo : register(b2)
 {
 	matrix					gmtxGameObject : packoffset(c0);
 	MATERIAL				gMaterial : packoffset(c4);
 	uint					gnTexturesMask : packoffset(c8);
     float gfTime : packoffset(c9.x); // 시간 추가
+};
+// 스파클 정보 상수 버퍼
+cbuffer cbSparkleInfo : register(b3)
+{
+    float3 gvSparkleCenter : packoffset(c0); // 스파클 중심점
+    float gfSparkleMaxDistance : packoffset(c0.w); // 최대 거리
 };
 
 #include "Light.hlsl"
@@ -459,6 +465,7 @@ struct VS_SPARKLE_INPUT
 struct GS_SPARKLE_INPUT
 {
     float3 position : POSITION; // VS에서 전달된 월드 공간 위치
+    float sizeMultiplier : TEXCOORD0; // VS에서 계산한 크기 배율
 };
 
 struct PS_SPARKLE_INPUT
@@ -467,21 +474,31 @@ struct PS_SPARKLE_INPUT
     float2 uv : TEXCOORD; // 텍스처 UV 좌표
 };
 
-// Vertex Shader: 위치만 전달
+// Vertex Shader: 위치, 크기 계산까지
 GS_SPARKLE_INPUT VSSparkle(VS_SPARKLE_INPUT input)
 {
     GS_SPARKLE_INPUT output;
     output.position = input.position;
-    return output;
+	
+	// 거리 기반 크기 계산
+    float3 toCenter = input.position - gvSparkleCenter;
+    float distance = length(toCenter);
+    float distanceRatio = saturate(distance / gfSparkleMaxDistance);
+    
+    // 크기 배율: 중심에서 크고(1.0), 멀어질수록 작아짐(0.01)
+    output.sizeMultiplier = lerp(1.0f, 0.01f, distanceRatio);
+   
+	return output;
 }
 
 // Geometry Shader: 점을 사각형으로 확장
 [maxvertexcount(4)]
 void GSSparkle(point GS_SPARKLE_INPUT input[1], inout TriangleStream<PS_SPARKLE_INPUT> outputStream)
 {
-    // 스파클 크기 (임시로 고정값)
-    float2 size = float2(0.5f, 0.5f);
-    
+    // VS에서 계산한 크기 사용
+    float baseSize = 0.8f;
+    float2 size = float2(baseSize * input[0].sizeMultiplier,
+                         baseSize * input[0].sizeMultiplier);
     // 카메라 방향 벡터 추출
     float3 up = normalize(gmtxInverseView._21_22_23);
     float3 right = normalize(gmtxInverseView._11_12_13);
@@ -523,5 +540,5 @@ float4 PSSparkle(PS_SPARKLE_INPUT input) : SV_TARGET
 {
     // 임시로 흰색 출력 
 	// (나중에 텍스처나 그라데이션으로 변경)
-    return float4(1.0f, 1.0f, 1.0f, 1.0f);
+    return float4(1.0f, 0.0f, 0.0f, 1.0f);
 }

@@ -19,6 +19,7 @@
 #define SPOT_LIGHT			2
 #define DIRECTIONAL_LIGHT	3
 
+// 조명
 struct LIGHT
 {
 	XMFLOAT4				m_xmf4Ambient;
@@ -36,6 +37,7 @@ struct LIGHT
 	float					padding;
 };
 
+// 조명 구조체 배열
 struct LIGHTS
 {
 	LIGHT					m_pLights[MAX_LIGHTS];
@@ -192,7 +194,7 @@ public:
 	static D3D12_GPU_DESCRIPTOR_HANDLE GetGPUSrvDescriptorStartHandle() { return(m_pDescriptorHeap->m_d3dSrvGPUDescriptorStartHandle); }
 
 private:
-	// Scene.h의 private 멤버 변수 섹션에 추가
+	// 스파클 파티클
 	struct SparkleParticle
 	{
 		XMFLOAT3 position;      // 현재 위치
@@ -206,10 +208,22 @@ private:
 	int m_nSparkleParticles = 0;
 	XMFLOAT3 m_xmf3SparkleCenter = XMFLOAT3(920.0f, 745.0f, 1270.0f); // 중심점
 	float m_fSparkleRadius = 0.0f; // 초기 반지름
-	float m_fSparkleMaxRadius = 10.0f; // 최대 반지름
+	float m_fSparkleMaxRadius = 15.0f; // 최대 반지름
 	float m_fSparkleTime = 0.0f; // 경과 시간
 
-	// AABB 디버깅 function
+	// 스파클 상수 버퍼
+	struct SparkleConstantBuffer
+	{
+		XMFLOAT3 center;
+		float maxDistance;
+	};
+
+	// 스파클 상수 버퍼 변수
+	ID3D12Resource* m_pd3dcbSparkle = NULL;
+	SparkleConstantBuffer* m_pcbMappedSparkle = NULL;
+
+
+// AABB 디버깅 function
 public:
 	void RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera);
 };
