@@ -489,7 +489,8 @@ void CGameFramework::AnimateObjects()
 	{
 		float fTimeElapsed = m_GameTimer.GetTimeElapsed();
 
-		if (m_pScene) m_pScene->AnimateObjects(fTimeElapsed);
+		if (m_pScene) m_pScene->AnimateObjects(fTimeElapsed, m_pd3dCommandList);
+
 
 		m_pPlayer->Animate(fTimeElapsed, NULL);
 	}
@@ -530,10 +531,12 @@ void CGameFramework::FrameAdvance()
 	
 	ProcessInput();
 
-    AnimateObjects();
-
+	// Command List Reset
 	HRESULT hResult = m_pd3dCommandAllocator->Reset();
 	hResult = m_pd3dCommandList->Reset(m_pd3dCommandAllocator, NULL);
+
+	// AnimateObjects 호출
+	AnimateObjects();
 
 	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));

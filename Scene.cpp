@@ -193,84 +193,351 @@ void CScene::BuildDefaultLightsAndMaterials()
 	m_pLights[3].m_fTheta = (float)cos(XMConvertToRadians(30.0f));
 }
 
-void CScene::CreateSparkleParticles(int nParticles)
+//void CScene::CreateSparkleParticles(int nParticles)
+//{
+//	// 기존 파티클 해제
+//	if (m_pSparkleParticles)
+//	{
+//		delete[] m_pSparkleParticles;
+//		m_pSparkleParticles = NULL;
+//	}
+//
+//	m_nSparkleParticles = nParticles;
+//	m_pSparkleParticles = new SparkleParticle[nParticles];
+//
+//	// 구 표면에 균등 분포로 점 생성
+//	// Fibonacci 방식 사용 (간단하고 효율적)
+//	float goldenAngle = 3.14159265359f * (3.0f - sqrt(5.0f)); // 황금각
+//
+//	for (int i = 0; i < nParticles; i++)
+//	{
+//		float theta = goldenAngle * i; // 각도
+//		float y = 1.0f - (2.0f * i) / (nParticles - 1.0f); // -1 ~ 1
+//		float radius = sqrt(1.0f - y * y); // 구면 반지름
+//
+//		// 구면 좌표를 3D 좌표로 변환
+//		XMFLOAT3 direction = XMFLOAT3(
+//			cos(theta) * radius,
+//			y,
+//			sin(theta) * radius
+//		);
+//
+//		// 정규화
+//		float length = sqrt(direction.x * direction.x +
+//			direction.y * direction.y +
+//			direction.z * direction.z);
+//		if (length > 0.001f)
+//		{
+//			direction.x /= length;
+//			direction.y /= length;
+//			direction.z /= length;
+//		}
+//
+//		// ========== 수정 부분 ==========
+//		// 구 표면에 점 배치 (초기 반지름 사용)
+//		float initialRadius = 0.0f; // 테스트용 작은 반지름
+//		m_pSparkleParticles[i].position = XMFLOAT3(
+//			m_xmf3SparkleCenter.x + direction.x * initialRadius,
+//			m_xmf3SparkleCenter.y + direction.y * initialRadius,
+//			m_xmf3SparkleCenter.z + direction.z * initialRadius
+//		);
+//		// ===============================
+//		m_pSparkleParticles[i].direction = direction;
+//		m_pSparkleParticles[i].speed = 50.0f + (rand() % 50); // 50~100 속도
+//		m_pSparkleParticles[i].lifeTime = 0.0f;
+//		m_pSparkleParticles[i].maxDistance = m_fSparkleMaxRadius;
+//	}
+//}
+
+int CScene::CreateSparkleSystemAt(ID3D12Device* pd3dDevice,
+	ID3D12GraphicsCommandList* pd3dCommandList,
+	XMFLOAT3 position,
+	int nParticles)
 {
-	// 기존 파티클 해제
-	if (m_pSparkleParticles)
+	// 빈 슬롯 찾기
+	for (int i = 0; i < m_nSparkleSystemsCapacity; i++)
 	{
-		delete[] m_pSparkleParticles;
-		m_pSparkleParticles = NULL;
-	}
-
-	m_nSparkleParticles = nParticles;
-	m_pSparkleParticles = new SparkleParticle[nParticles];
-
-	// 구 표면에 균등 분포로 점 생성
-	// Fibonacci 방식 사용 (간단하고 효율적)
-	float goldenAngle = 3.14159265359f * (3.0f - sqrt(5.0f)); // 황금각
-
-	for (int i = 0; i < nParticles; i++)
-	{
-		float theta = goldenAngle * i; // 각도
-		float y = 1.0f - (2.0f * i) / (nParticles - 1.0f); // -1 ~ 1
-		float radius = sqrt(1.0f - y * y); // 구면 반지름
-
-		// 구면 좌표를 3D 좌표로 변환
-		XMFLOAT3 direction = XMFLOAT3(
-			cos(theta) * radius,
-			y,
-			sin(theta) * radius
-		);
-
-		// 정규화
-		float length = sqrt(direction.x * direction.x +
-			direction.y * direction.y +
-			direction.z * direction.z);
-		if (length > 0.001f)
+		if (!m_pSparkleSystems[i].bActive)
 		{
-			direction.x /= length;
-			direction.y /= length;
-			direction.z /= length;
+			SparkleSystem& system = m_pSparkleSystems[i];
+
+			// ========== 1. 파티클 생성 ==========
+			system.nParticles = nParticles;
+			system.center = position;
+			system.maxRadius = 100.0f;  // 최대 반지름
+			system.time = 0.0f;
+			system.bActive = true;
+
+			system.pParticles = new SparkleParticle[nParticles];
+
+			// Fibonacci sphere 알고리즘으로 파티클 생성
+			float goldenAngle = 3.14159265359f * (3.0f - sqrt(5.0f));
+
+			for (int j = 0; j < nParticles; j++)
+			{
+				float theta = goldenAngle * j;
+				float y = 1.0f - (2.0f * j) / (nParticles - 1.0f);
+				float radius = sqrt(1.0f - y * y);
+
+				// 구면 좌표를 3D 좌표로 변환
+				XMFLOAT3 direction = XMFLOAT3(
+					cos(theta) * radius,
+					y,
+					sin(theta) * radius
+				);
+
+				// 정규화
+				float length = sqrt(direction.x * direction.x +
+					direction.y * direction.y +
+					direction.z * direction.z);
+				if (length > 0.001f)
+				{
+					direction.x /= length;
+					direction.y /= length;
+					direction.z /= length;
+				}
+
+				// 초기 위치 (중심에서 시작)
+				float initialRadius = 0.0f;
+				system.pParticles[j].position = XMFLOAT3(
+					system.center.x + direction.x * initialRadius,
+					system.center.y + direction.y * initialRadius,
+					system.center.z + direction.z * initialRadius
+				);
+
+				system.pParticles[j].direction = direction;
+				system.pParticles[j].speed = 50.0f + (rand() % 50); // 50~100 속도
+				system.pParticles[j].lifeTime = 0.0f;
+				system.pParticles[j].maxDistance = system.maxRadius;
+			}
+			// ======================================
+
+			// ========== 2. 메시 생성 ==========
+			// 점 위치 배열 생성
+			XMFLOAT3* pSparklePositions = new XMFLOAT3[nParticles];
+			for (int j = 0; j < nParticles; j++)
+			{
+				pSparklePositions[j] = system.pParticles[j].position;
+			}
+
+			// CPointMesh 생성 (pd3dDevice, pd3dCommandList 필요)
+			// 주의: 이 함수는 BuildObjects에서 호출되므로 파라미터로 받아야 함
+			// 또는 멤버 변수로 저장해두고 사용
+			// 일단 여기서는 NULL 체크 후 생성
+			if (m_pd3dDevice && pd3dCommandList)
+			{
+				system.pMesh = new CPointMesh(m_pd3dDevice, pd3dCommandList,
+					nParticles, pSparklePositions);
+			}
+
+			delete[] pSparklePositions;
+			// ======================================
+
+			// ========== 3. 오브젝트 생성 ==========
+			system.pObject = new CGameObject(1, 1);
+			if (system.pMesh)
+			{
+				system.pObject->SetMesh(0, system.pMesh);
+			}
+
+			// 월드 변환 행렬을 Identity로 설정
+			XMMATRIX mtxIdentity = XMMatrixIdentity();
+			XMStoreFloat4x4(&system.pObject->m_xmf4x4Transform, mtxIdentity);
+			XMStoreFloat4x4(&system.pObject->m_xmf4x4World, mtxIdentity);
+			system.pObject->UpdateTransform(NULL);
+
+			// 머티리얼 설정 (셰이더는 공유)
+			if (m_pSparkleShader)
+			{
+				CMaterial* pSparkleMaterial = new CMaterial();
+				pSparkleMaterial->SetShader(m_pSparkleShader);
+				system.pObject->SetMaterial(0, pSparkleMaterial);
+			}
+			// ======================================
+
+			// ========== 4. 상수 버퍼 생성 ==========
+			if (m_pd3dDevice && pd3dCommandList)
+			{
+				UINT ncbSparkleBytes = ((sizeof(SparkleConstantBuffer) + 255) & ~255);
+				system.pd3dcbSparkle = ::CreateBufferResource(m_pd3dDevice, pd3dCommandList, NULL,
+					ncbSparkleBytes, D3D12_HEAP_TYPE_UPLOAD,
+					D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
+
+				system.pd3dcbSparkle->Map(0, NULL, (void**)&system.pcbMappedSparkle);
+
+				// 초기값 설정
+				if (system.pcbMappedSparkle)
+				{
+					system.pcbMappedSparkle->center = system.center;
+					system.pcbMappedSparkle->maxDistance = system.maxRadius;
+				}
+			}
+			// ======================================
+
+			m_nSparkleSystems++;
+			return i;  // 시스템 인덱스 반환
+		}
+	}
+	return -1;  // 실패 (용량 초과)
+}
+
+void CScene::UpdateSparkleSystem(int nIndex, float fTimeElapsed)
+{
+	// 유효성 검사
+	if (nIndex < 0 || nIndex >= m_nSparkleSystemsCapacity)
+		return;
+
+	SparkleSystem& system = m_pSparkleSystems[nIndex];
+	if (!system.bActive || !system.pParticles)
+		return;
+
+	// 시간 업데이트
+	system.time += fTimeElapsed;
+
+	// 각 파티클 위치 업데이트 (기존 AnimateObjects 로직 활용)
+	for (int i = 0; i < system.nParticles; i++)
+	{
+		SparkleParticle& particle = system.pParticles[i];
+
+		// 거리 계산 (시간에 따라 증가)
+		float initialRadius = 0.0f;
+		float distance = initialRadius + (particle.speed * system.time);
+
+		// 최대 거리 제한
+		if (distance > particle.maxDistance)
+		{
+			distance = particle.maxDistance;
 		}
 
-		// ========== 수정 부분 ==========
-		// 구 표면에 점 배치 (초기 반지름 사용)
-		float initialRadius = 0.0f; // 테스트용 작은 반지름
-		m_pSparkleParticles[i].position = XMFLOAT3(
-			m_xmf3SparkleCenter.x + direction.x * initialRadius,
-			m_xmf3SparkleCenter.y + direction.y * initialRadius,
-			m_xmf3SparkleCenter.z + direction.z * initialRadius
-		);
-		// ===============================
-		m_pSparkleParticles[i].direction = direction;
-		m_pSparkleParticles[i].speed = 50.0f + (rand() % 50); // 50~100 속도
-		m_pSparkleParticles[i].lifeTime = 0.0f;
-		m_pSparkleParticles[i].maxDistance = m_fSparkleMaxRadius;
+		// 새 위치 계산 (중심 + 방향 * 거리)
+		particle.position.x = system.center.x + particle.direction.x * distance;
+		particle.position.y = system.center.y + particle.direction.y * distance;
+		particle.position.z = system.center.z + particle.direction.z * distance;
+
+		// 생명주기 업데이트 (0.0 ~ 1.0)
+		particle.lifeTime = system.time / 5.0f; // 5초에 걸쳐 0~1
+		if (particle.lifeTime > 1.0f)
+		{
+			particle.lifeTime = 1.0f;
+		}
+	}
+
+	// 상수 버퍼 업데이트
+	if (system.pcbMappedSparkle)
+	{
+		system.pcbMappedSparkle->center = system.center;
+		system.pcbMappedSparkle->maxDistance = system.maxRadius;
 	}
 }
 
-// 스파클 파티클 위치 버퍼 업데이트
-void CScene::UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList)
+void CScene::RemoveSparkleSystem(int nIndex)
 {
-	if (m_pSparkleParticles && m_nSparkleParticles > 0 &&
-		m_pSparkleObject && m_pSparkleObject->m_ppMeshes && m_pSparkleObject->m_ppMeshes[0])
+	// 유효성 검사
+	if (nIndex < 0 || nIndex >= m_nSparkleSystemsCapacity)
+		return;
+
+	SparkleSystem& system = m_pSparkleSystems[nIndex];
+	if (!system.bActive)
+		return;
+
+	// ========== 1. 파티클 배열 해제 ==========
+	if (system.pParticles)
 	{
-		CPointMesh* pMesh = (CPointMesh*)m_pSparkleObject->m_ppMeshes[0];  // 직접 접근
-
-		// 위치 배열 준비
-		XMFLOAT3* pPositions = new XMFLOAT3[m_nSparkleParticles];
-		for (int i = 0; i < m_nSparkleParticles; i++)
-		{
-			pPositions[i] = m_pSparkleParticles[i].position;
-		}
-
-		// 버퍼 업데이트
-		pMesh->UpdatePositions(pd3dCommandList, pPositions, m_nSparkleParticles);
-
-		delete[] pPositions;
+		delete[] system.pParticles;
+		system.pParticles = NULL;
 	}
+	// ======================================
+
+	// ========== 2. 메시 해제(필요 없음) ==========
+	//if (system.pMesh)
+	//{
+	//	system.pMesh->Release();
+	//	system.pMesh = NULL;
+	//}
+	// ======================================
+
+	// ========== 3. 오브젝트 해제 ==========
+	if (system.pObject)
+	{
+		//// 머티리얼 해제(필요 없음)
+		//if (system.pObject->m_ppMaterials && system.pObject->m_ppMaterials[0])
+		//{
+		//	system.pObject->m_ppMaterials[0]->Release();
+		//	system.pObject->m_ppMaterials[0] = NULL;
+		//}
+	
+		system.pObject->Release();
+		system.pObject = NULL;
+	}
+	// ======================================
+
+	// ========== 4. 상수 버퍼 해제 ==========
+	if (system.pd3dcbSparkle)
+	{
+		if (system.pcbMappedSparkle)
+		{
+			system.pd3dcbSparkle->Unmap(0, NULL);
+			system.pcbMappedSparkle = NULL;
+		}
+		system.pd3dcbSparkle->Release();
+		system.pd3dcbSparkle = NULL;
+	}
+	// ======================================
+
+	// ========== 5. 상태 초기화 ==========
+	system.bActive = false;
+	system.nParticles = 0;
+	system.time = 0.0f;
+	m_nSparkleSystems--;
+	// ======================================
 }
 
+void CScene::UpdateSparkleSystemBuffer(ID3D12GraphicsCommandList* pd3dCommandList, int nIndex)
+{
+	// 유효성 검사
+	if (nIndex < 0 || nIndex >= m_nSparkleSystemsCapacity)
+		return;
+
+	SparkleSystem& system = m_pSparkleSystems[nIndex];
+	if (!system.bActive || !system.pParticles || !system.pObject ||
+		!system.pObject->m_ppMeshes || !system.pObject->m_ppMeshes[0])
+		return;
+
+	CPointMesh* pMesh = (CPointMesh*)system.pObject->m_ppMeshes[0];
+
+	// 위치 배열 준비
+	XMFLOAT3* pPositions = new XMFLOAT3[system.nParticles];
+	for (int i = 0; i < system.nParticles; i++)
+	{
+		pPositions[i] = system.pParticles[i].position;
+	}
+
+	// 버퍼 업데이트
+	pMesh->UpdatePositions(pd3dCommandList, pPositions, system.nParticles);
+
+	delete[] pPositions;
+}
+
+//void CScene::UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList)
+//{
+//	if (m_pSparkleParticles && m_nSparkleParticles > 0 &&
+//		m_pSparkleObject && m_pSparkleObject->m_ppMeshes && m_pSparkleObject->m_ppMeshes[0])
+//	{
+//		CPointMesh* pMesh = (CPointMesh*)m_pSparkleObject->m_ppMeshes[0];  // 직접 접근
+//
+//		// 위치 배열 준비
+//		XMFLOAT3* pPositions = new XMFLOAT3[m_nSparkleParticles];
+//		for (int i = 0; i < m_nSparkleParticles; i++)
+//		{
+//			pPositions[i] = m_pSparkleParticles[i].position;
+//		}
+//
+//		// 버퍼 업데이트
+//		pMesh->UpdatePositions(pd3dCommandList, pPositions, m_nSparkleParticles);
+//
+//		delete[] pPositions;
+//	}
+//}
 
 // 빌드 오브젝트
 void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList)
@@ -412,42 +679,40 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 
 	m_ppBillboardObjects[0] = pBillboardObject;
 
-	// ========== 스파클 테스트 추가 ==========
-	// 구 표면에 점 생성
-	CreateSparkleParticles(200); // 200개 점 생성 (테스트용)
-
-	// 점 위치 배열 생성
-	XMFLOAT3* pSparklePositions = new XMFLOAT3[m_nSparkleParticles];
-	for (int i = 0; i < m_nSparkleParticles; i++)
+	// ========== 스파클 배열 추가 ==========
+	m_nSparkleSystemsCapacity = 10;
+	m_pSparkleSystems = new SparkleSystem[m_nSparkleSystemsCapacity];
+	for (int i = 0; i < m_nSparkleSystemsCapacity; i++)
 	{
-		pSparklePositions[i] = m_pSparkleParticles[i].position;
+		m_pSparkleSystems[i].bActive = false;
+		m_pSparkleSystems[i].pParticles = NULL;
+		m_pSparkleSystems[i].pMesh = NULL;
+		m_pSparkleSystems[i].pObject = NULL;
+		m_pSparkleSystems[i].pd3dcbSparkle = NULL;
+		m_pSparkleSystems[i].pcbMappedSparkle = NULL;
 	}
-
-	CPointMesh* pSparkleMesh = new CPointMesh(pd3dDevice, pd3dCommandList,
-		m_nSparkleParticles, pSparklePositions);
 
 	// 스파클 셰이더 생성
 	m_pSparkleShader = new CSparkleShader();
 	m_pSparkleShader->AddRef();
 	m_pSparkleShader->CreateShader(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature);
 
-	// 스파클 객체 생성
-	m_pSparkleObject = new CGameObject(1, 1);
-	m_pSparkleObject->SetMesh(0, pSparkleMesh);
+	//// 스파클 객체 생성
+	//m_pSparkleObject = new CGameObject(1, 1);
+	//m_pSparkleObject->SetMesh(0, pSparkleMesh);
 
-	// 월드 변환 행렬을 Identity로 설정
+	//// 월드 변환 행렬을 Identity로 설정
+	//XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4Transform, mtxIdentity);
+	//XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4World, mtxIdentity);
+	//m_pSparkleObject->UpdateTransform(NULL);
 
-	XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4Transform, mtxIdentity);
-	XMStoreFloat4x4(&m_pSparkleObject->m_xmf4x4World, mtxIdentity);
-	m_pSparkleObject->UpdateTransform(NULL);
+	//// 머티리얼 설정
+	//CMaterial* pSparkleMaterial = new CMaterial();
+	//pSparkleMaterial->SetShader(m_pSparkleShader);
+	//// 텍스처는 나중에 추가 (일단 없어도 됨)
+	//m_pSparkleObject->SetMaterial(0, pSparkleMaterial);
 
-	// 머티리얼 설정
-	CMaterial* pSparkleMaterial = new CMaterial();
-	pSparkleMaterial->SetShader(m_pSparkleShader);
-	// 텍스처는 나중에 추가 (일단 없어도 됨)
-	m_pSparkleObject->SetMaterial(0, pSparkleMaterial);
-
-	m_fSparkleTime = 0.0f; // 초기화
+	//m_fSparkleTime = 0.0f; // 초기화
 
 	// ======================================
 
@@ -553,13 +818,11 @@ void CScene::ReleaseObjects()
 		}
 		delete[] m_ppBillboardObjects;
 	}
-
-	// Sparkle Object Release
-	if (m_pSparkleObject)
-	{
-		m_pSparkleObject->Release();
-		m_pSparkleObject = NULL;
-	}
+	//if (m_pSparkleObject)
+	//{
+	//	m_pSparkleObject->Release();
+	//	m_pSparkleObject = NULL;
+	//}
 
 	//Sparkle Shader Release
 	if (m_pSparkleShader)
@@ -832,14 +1095,6 @@ void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsComma
 	m_pd3dcbLights = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL, ncbElementBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
 
 	m_pd3dcbLights->Map(0, NULL, (void**)&m_pcbMappedLights);
-
-	// 스파클 상수 버퍼 생성
-	UINT ncbSparkleBytes = ((sizeof(SparkleConstantBuffer) + 255) & ~255);
-	m_pd3dcbSparkle = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL,
-		ncbSparkleBytes, D3D12_HEAP_TYPE_UPLOAD,
-		D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
-
-	m_pd3dcbSparkle->Map(0, NULL, (void**)&m_pcbMappedSparkle);
 }
 
 void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
@@ -847,13 +1102,6 @@ void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
 	::memcpy(m_pcbMappedLights->m_pLights, m_pLights, sizeof(LIGHT) * m_nLights);
 	::memcpy(&m_pcbMappedLights->m_xmf4GlobalAmbient, &m_xmf4GlobalAmbient, sizeof(XMFLOAT4));
 	::memcpy(&m_pcbMappedLights->m_nLights, &m_nLights, sizeof(int));
-
-	// 스파클 상수 버퍼 업데이트
-	if (m_pcbMappedSparkle)
-	{
-		m_pcbMappedSparkle->center = m_xmf3SparkleCenter;
-		m_pcbMappedSparkle->maxDistance = m_fSparkleMaxRadius;
-	}
 }
 
 void CScene::ReleaseShaderVariables()
@@ -866,14 +1114,6 @@ void CScene::ReleaseShaderVariables()
 
 	if (m_pTerrain) m_pTerrain->ReleaseShaderVariables();
 	if (m_pSkyBox) m_pSkyBox->ReleaseShaderVariables();
-
-	// 스파클 상수 버퍼 해제
-	if (m_pd3dcbSparkle)
-	{
-		m_pd3dcbSparkle->Unmap(0, NULL);
-		m_pd3dcbSparkle->Release();
-		m_pd3dcbSparkle = NULL;
-	}
 }
 
 void CScene::ReleaseUploadBuffers()
@@ -919,7 +1159,7 @@ bool CScene::ProcessInput(UCHAR* pKeysBuffer)
 	return(false);
 }
 
-void CScene::AnimateObjects(float fTimeElapsed)
+void CScene::AnimateObjects(float fTimeElapsed, ID3D12GraphicsCommandList* pd3dCommandList)
 {
 	for (int i = 0; i < m_nGameObjects; i++) if (m_ppGameObjects[i]) m_ppGameObjects[i]->Animate(fTimeElapsed, NULL);
 	for (int i = 0; i < m_nGameObjects; i++) if (m_ppGameObjects[i]) m_ppGameObjects[i]->UpdateTransform(NULL);
@@ -940,50 +1180,24 @@ void CScene::AnimateObjects(float fTimeElapsed)
 		m_pWaterShader->SetTime(m_fTime);
 	}
 
-	// ========== 스파클 애니메이션 업데이트 ==========
-	if (m_pSparkleParticles && m_nSparkleParticles > 0)
+
+	// ========== 스파클 시스템 업데이트 ==========
+	if (m_pSparkleSystems)
 	{
-		m_fSparkleTime += fTimeElapsed;
-
-		// 각 파티클 위치 업데이트
-		for (int i = 0; i < m_nSparkleParticles; i++)
+		for (int i = 0; i < m_nSparkleSystemsCapacity; i++)
 		{
-			SparkleParticle& particle = m_pSparkleParticles[i];
-
-			// 거리 계산 (시간에 따라 증가)
-			// 초기 반지름(10.0f)에서 시작해서 최대 반지름까지
-			float initialRadius = 0.0f;
-			float distance = initialRadius + (particle.speed * m_fSparkleTime);
-
-			// 최대 거리 제한
-			if (distance > particle.maxDistance)
+			if (m_pSparkleSystems[i].bActive)
 			{
-				distance = particle.maxDistance;
+				UpdateSparkleSystem(i, fTimeElapsed);
+
+				// 생명주기 체크 (5초 후 제거)
+				if (m_pSparkleSystems[i].time >= 5.0f)
+				{
+					RemoveSparkleSystem(i);
+				}
 			}
-
-			// 새 위치 계산 (중심 + 방향 * 거리)
-			particle.position.x = m_xmf3SparkleCenter.x +
-				particle.direction.x * distance;
-			particle.position.y = m_xmf3SparkleCenter.y +
-				particle.direction.y * distance;
-			particle.position.z = m_xmf3SparkleCenter.z +
-				particle.direction.z * distance;
-
-			// 생명주기 업데이트 (0.0 ~ 1.0)
-			particle.lifeTime = m_fSparkleTime / 5.0f; // 5초에 걸쳐 0~1
-			if (particle.lifeTime > 1.0f)
-			{
-				particle.lifeTime = 1.0f;
-			}
-
-			//// 디버깅 출력 추가
-			//char debugStr[256];
-			//sprintf_s(debugStr, "Particle[0] - Speed: %.2f, MaxDist: %.2f, CurrentDist: %.2f\n",
-			//	particle.speed, particle.maxDistance, distance);
-			//OutputDebugStringA(debugStr);
 		}
 	}
-
 	// ==========================================
 
 	// ========== 헬리콥터들이 플레이어를 바라보도록 회전 ==========
@@ -1272,9 +1486,17 @@ void CScene::AnimateObjects(float fTimeElapsed)
 						{
 							int nIndex = pIndicesToRemove[k];
 							CGameObject* pHelicopter = pObjectsShader->GetObject(nIndex);
-
+							// 헬리콥터 제거
 							if (pHelicopter)
 							{
+								// ========== 스파클 바로 생성 ==========
+								XMFLOAT3 heliPosition = pHelicopter->GetPosition();
+								if (m_pd3dDevice && pd3dCommandList)
+								{
+									CreateSparkleSystemAt(m_pd3dDevice, pd3dCommandList,
+										heliPosition, 200);
+								}
+								// ======================================
 								// 헬리콥터 제거
 								pHelicopter->Release();
 								pObjectsShader->SetObject(nIndex, NULL);
@@ -1393,32 +1615,34 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 			m_ppBillboardObjects[0]->Render(pd3dCommandList, pCamera);
 		}
 
-		// ========== 스파클 버퍼 업데이트 ==========
-		UpdateSparkleBuffer(pd3dCommandList);
-		// ==========================================
-
-		// ========== 스파클 렌더링 추가 ==========
-		if (m_pSparkleObject)
+		// ========== 스파클 시스템 렌더링 ==========
+		if (m_pSparkleSystems)
 		{
-			// 스파클 상수 버퍼 바인딩
-			if (m_pd3dcbSparkle)
+			for (int i = 0; i < m_nSparkleSystemsCapacity; i++)
 			{
-				D3D12_GPU_VIRTUAL_ADDRESS d3dcbSparkleGpuVirtualAddress =
-					m_pd3dcbSparkle->GetGPUVirtualAddress();
-				pd3dCommandList->SetGraphicsRootConstantBufferView(14, d3dcbSparkleGpuVirtualAddress);
+				if (m_pSparkleSystems[i].bActive && m_pSparkleSystems[i].pObject)
+				{
+					// 버퍼 업데이트
+					UpdateSparkleSystemBuffer(pd3dCommandList, i);
+
+					// 상수 버퍼 바인딩
+					if (m_pSparkleSystems[i].pd3dcbSparkle)
+					{
+						D3D12_GPU_VIRTUAL_ADDRESS d3dcbSparkleGpuVirtualAddress =
+							m_pSparkleSystems[i].pd3dcbSparkle->GetGPUVirtualAddress();
+						pd3dCommandList->SetGraphicsRootConstantBufferView(14, d3dcbSparkleGpuVirtualAddress);
+					}
+
+					// 렌더링
+					m_pSparkleSystems[i].pObject->Render(pd3dCommandList, pCamera);
+				}
 			}
-
-			m_pSparkleObject->Render(pd3dCommandList, pCamera);
 		}
-		// ======================================
-
+		// ==========================================
 
 		// AABB 박스 렌더링 (디버그용)
 	//	RenderAABBBoxes(pd3dCommandList, pCamera);
 	}
-
-
-
 
 }
 

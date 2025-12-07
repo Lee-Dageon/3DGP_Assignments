@@ -95,14 +95,25 @@ public:
 	ID3D12RootSignature *GetGraphicsRootSignature() { return(m_pd3dGraphicsRootSignature); }
 
 	bool ProcessInput(UCHAR *pKeysBuffer);
-    void AnimateObjects(float fTimeElapsed);
+	void AnimateObjects(float fTimeElapsed, ID3D12GraphicsCommandList* pd3dCommandList = NULL);
     void Render(ID3D12GraphicsCommandList *pd3dCommandList, CCamera *pCamera=NULL);
 
 	void ReleaseUploadBuffers();
 	
-	void CreateSparkleParticles(int nParticles);
+	/////// 제거 예정 /////////////////
+	//void CreateSparkleParticles(int nParticles);
+	//void UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList);
+	////////
 
-	void UpdateSparkleBuffer(ID3D12GraphicsCommandList* pd3dCommandList);
+	// 스파클 함수들 추가
+	int CreateSparkleSystemAt(ID3D12Device* pd3dDevice,
+		ID3D12GraphicsCommandList* pd3dCommandList,
+		XMFLOAT3 position,
+		int nParticles = 200);
+
+	void UpdateSparkleSystem(int nIndex, float fTimeElapsed);
+	void RemoveSparkleSystem(int nIndex);
+	void UpdateSparkleSystemBuffer(ID3D12GraphicsCommandList* pd3dCommandList, int nIndex);
 
 
 	CPlayer* m_pPlayer = NULL;
@@ -133,7 +144,7 @@ protected:
 	CTexture*							m_pBillboardTexture = NULL; // Added for billboard texture
 
 	CSparkleShader*						m_pSparkleShader = NULL;  // 스파클 셰이더
-	CGameObject*						m_pSparkleObject = NULL;     // 스파클 객체
+	//CGameObject*						m_pSparkleObject = NULL;     // 스파클 객체
 
 	LIGHT								*m_pLights = NULL;
 	int									m_nLights = 0;
@@ -204,13 +215,6 @@ private:
 		float maxDistance;      // 최대 거리
 	};
 
-	SparkleParticle* m_pSparkleParticles = NULL;
-	int m_nSparkleParticles = 0;
-	XMFLOAT3 m_xmf3SparkleCenter = XMFLOAT3(920.0f, 745.0f, 1270.0f); // 중심점
-	float m_fSparkleRadius = 0.0f; // 초기 반지름
-	float m_fSparkleMaxRadius = 15.0f; // 최대 반지름
-	float m_fSparkleTime = 0.0f; // 경과 시간
-
 	// 스파클 상수 버퍼
 	struct SparkleConstantBuffer
 	{
@@ -218,9 +222,39 @@ private:
 		float maxDistance;
 	};
 
+	// 새로운 SparkleSystem 구조체 추가
+	struct SparkleSystem
+	{
+		SparkleParticle* pParticles = NULL;
+		int nParticles = 0;
+		XMFLOAT3 center;
+		float maxRadius = 100.0f;
+		float time = 0.0f;
+		bool bActive = false;
+
+		// 렌더링 관련
+		CPointMesh* pMesh = NULL;
+		CGameObject* pObject = NULL;
+		ID3D12Resource* pd3dcbSparkle = NULL;
+		SparkleConstantBuffer* pcbMappedSparkle = NULL;
+	};
+
+	// 기존 단일 스파클 변수
+	//SparkleParticle* m_pSparkleParticles = NULL;
+	//int m_nSparkleParticles = 0;
+	//XMFLOAT3 m_xmf3SparkleCenter = XMFLOAT3(920.0f, 745.0f, 1270.0f); // 중심점
+	//float m_fSparkleRadius = 0.0f; // 초기 반지름
+	//float m_fSparkleMaxRadius = 15.0f; // 최대 반지름
+	//float m_fSparkleTime = 0.0f; // 경과 시간
+
+	// 새로운 배열 변수
+	SparkleSystem* m_pSparkleSystems = NULL;
+	int m_nSparkleSystems = 0;
+	int m_nSparkleSystemsCapacity = 10;  // 최대 10개 시스템
+
 	// 스파클 상수 버퍼 변수
-	ID3D12Resource* m_pd3dcbSparkle = NULL;
-	SparkleConstantBuffer* m_pcbMappedSparkle = NULL;
+	//ID3D12Resource* m_pd3dcbSparkle = NULL;
+	//SparkleConstantBuffer* m_pcbMappedSparkle = NULL;
 
 
 // AABB 디버깅 function
