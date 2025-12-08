@@ -565,15 +565,64 @@ D3D12_SHADER_BYTECODE CTerrainShader::CreatePixelShader()
 	return(CShader::CompileShaderFromFile(L"Shaders.hlsl", "PSTerrain", "ps_5_1", &m_pd3dPixelShaderBlob));
 }
 
+D3D12_SHADER_BYTECODE CTerrainShader::CreateHullShader()
+{
+	return(CShader::CompileShaderFromFile(L"Shaders.hlsl", "HSTerrain", "hs_5_1", &m_pd3dHullShaderBlob));
+}
+
+D3D12_SHADER_BYTECODE CTerrainShader::CreateDomainShader()
+{
+	return(CShader::CompileShaderFromFile(L"Shaders.hlsl", "DSTerrain", "ds_5_1", &m_pd3dDomainShaderBlob));
+}
+
+D3D12_RASTERIZER_DESC CTerrainShader::CreateRasterizerState()
+{
+	D3D12_RASTERIZER_DESC d3dRasterizerDesc = CShader::CreateRasterizerState();
+	d3dRasterizerDesc.CullMode = D3D12_CULL_MODE_NONE;  // 양면 모두 렌더링
+	return d3dRasterizerDesc;
+}
+
 void CTerrainShader::CreateShader(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, ID3D12RootSignature* pd3dGraphicsRootSignature)
 {
 	m_nPipelineStates = 1;
 	m_ppd3dPipelineStates = new ID3D12PipelineState * [m_nPipelineStates];
 
-	CShader::CreateShader(pd3dDevice, pd3dCommandList, pd3dGraphicsRootSignature);
+	// CShader::CreateShader()를 호출하지 않고 직접 설정
+	// 새로운 Pipeline State 생성
+	::ZeroMemory(&m_d3dPipelineStateDesc, sizeof(D3D12_GRAPHICS_PIPELINE_STATE_DESC));
 
+	m_d3dPipelineStateDesc.pRootSignature = pd3dGraphicsRootSignature;
+
+	// 모든 셰이더 설정
+	m_d3dPipelineStateDesc.VS = CreateVertexShader();
+	m_d3dPipelineStateDesc.HS = CreateHullShader();      // 추가
+	m_d3dPipelineStateDesc.DS = CreateDomainShader();  // 추가
+	m_d3dPipelineStateDesc.PS = CreatePixelShader();
+
+	// 나머지 상태 설정
+	m_d3dPipelineStateDesc.RasterizerState = CreateRasterizerState();
+	m_d3dPipelineStateDesc.BlendState = CreateBlendState();
+	m_d3dPipelineStateDesc.DepthStencilState = CreateDepthStencilState();
+	m_d3dPipelineStateDesc.InputLayout = CreateInputLayout();
+	m_d3dPipelineStateDesc.SampleMask = UINT_MAX;
+
+	// PrimitiveTopologyType을 PATCH로 변경
+	m_d3dPipelineStateDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_PATCH;
+
+	m_d3dPipelineStateDesc.NumRenderTargets = 1;
+	m_d3dPipelineStateDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+	m_d3dPipelineStateDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
+	m_d3dPipelineStateDesc.SampleDesc.Count = 1;
+	m_d3dPipelineStateDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+
+	// Pipeline State 생성
+	HRESULT hResult = pd3dDevice->CreateGraphicsPipelineState(&m_d3dPipelineStateDesc, __uuidof(ID3D12PipelineState), (void**)&m_ppd3dPipelineStates[0]);
+
+	// Blob 해제
 	if (m_pd3dVertexShaderBlob) m_pd3dVertexShaderBlob->Release();
 	if (m_pd3dPixelShaderBlob) m_pd3dPixelShaderBlob->Release();
+	if (m_pd3dHullShaderBlob) m_pd3dHullShaderBlob->Release();
+	if (m_pd3dDomainShaderBlob) m_pd3dDomainShaderBlob->Release();
 
 	if (m_d3dPipelineStateDesc.InputLayout.pInputElementDescs) delete[] m_d3dPipelineStateDesc.InputLayout.pInputElementDescs;
 }

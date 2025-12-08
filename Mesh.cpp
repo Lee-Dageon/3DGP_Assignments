@@ -578,7 +578,7 @@ CHeightMapGridMesh::CHeightMapGridMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
 	m_nVertices = nWidth * nLength;
 	m_nOffset = 0;
 	m_nSlot = 0;
-	m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+	m_d3dPrimitiveTopology = D3D_PRIMITIVE_TOPOLOGY_4_CONTROL_POINT_PATCHLIST;
 
 	m_nWidth = nWidth;
 	m_nLength = nLength;
@@ -639,25 +639,55 @@ CHeightMapGridMesh::CHeightMapGridMesh(ID3D12Device* pd3dDevice, ID3D12GraphicsC
 	m_pnSubSetIndices[0] = ((nWidth * 2) * (nLength - 1)) + ((nLength - 1) - 1);
 	m_ppnSubSetIndices[0] = new UINT[m_pnSubSetIndices[0]];
 
-	for (int j = 0, z = 0; z < nLength - 1; z++)
+	//for (int j = 0, z = 0; z < nLength - 1; z++)
+	//{
+	//	if ((z % 2) == 0)
+	//	{
+	//		for (int x = 0; x < nWidth; x++)
+	//		{
+	//			if ((x == 0) && (z > 0)) m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
+	//			m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
+	//			m_ppnSubSetIndices[0][j++] = (UINT)((x + (z * nWidth)) + nWidth);
+	//		}
+	//	}
+	//	else
+	//	{
+	//		for (int x = nWidth - 1; x >= 0; x--)
+	//		{
+	//			if (x == (nWidth - 1)) m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
+	//			m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
+	//			m_ppnSubSetIndices[0][j++] = (UINT)((x + (z * nWidth)) + nWidth);
+	//		}
+	//	}
+	//}
+
+	// Quad Patch 인덱스 생성
+// 각 Quad는 4개 정점: (x,z), (x+1,z), (x,z+1), (x+1,z+1)
+	int nQuads = (nWidth - 1) * (nLength - 1);
+	m_pnSubSetIndices[0] = nQuads * 4;  // 각 Quad당 4개 정점
+	m_ppnSubSetIndices[0] = new UINT[m_pnSubSetIndices[0]];
+
+	int j = 0;
+	for (int z = 0; z < nLength - 1; z++)
 	{
-		if ((z % 2) == 0)
+		for (int x = 0; x < nWidth - 1; x++)
 		{
-			for (int x = 0; x < nWidth; x++)
-			{
-				if ((x == 0) && (z > 0)) m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
-				m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
-				m_ppnSubSetIndices[0][j++] = (UINT)((x + (z * nWidth)) + nWidth);
-			}
-		}
-		else
-		{
-			for (int x = nWidth - 1; x >= 0; x--)
-			{
-				if (x == (nWidth - 1)) m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
-				m_ppnSubSetIndices[0][j++] = (UINT)(x + (z * nWidth));
-				m_ppnSubSetIndices[0][j++] = (UINT)((x + (z * nWidth)) + nWidth);
-			}
+			// Quad의 4개 정점 인덱스
+			// 0 ---- 1
+			// |      |
+			// |      |
+			// 2 ---- 3
+			int idx0 = x + (z * nWidth);           // 왼쪽 위
+			int idx1 = (x + 1) + (z * nWidth);     // 오른쪽 위
+			int idx2 = x + ((z + 1) * nWidth);     // 왼쪽 아래
+			int idx3 = (x + 1) + ((z + 1) * nWidth); // 오른쪽 아래
+
+			m_ppnSubSetIndices[0][j++] = idx0;
+			m_ppnSubSetIndices[0][j++] = idx1;
+			m_ppnSubSetIndices[0][j++] = idx2;
+			m_ppnSubSetIndices[0][j++] = idx3;
+			
+			
 		}
 	}
 

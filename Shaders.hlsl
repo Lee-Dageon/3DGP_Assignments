@@ -194,7 +194,7 @@ float4 PSTextured(VS_SPRITE_TEXTURED_OUTPUT input, uint nPrimitiveID : SV_Primit
 */
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-//
+// Terrain Shader
 Texture2D gtxtTerrainTexture : register(t14);
 Texture2D gtxtDetailTexture : register(t15);
 Texture2D gtxtAlphaTexture : register(t16);
@@ -215,36 +215,171 @@ struct VS_TERRAIN_INPUT
 	float2 uv1 : TEXCOORD1;
 };
 
-struct VS_TERRAIN_OUTPUT
+//struct VS_TERRAIN_OUTPUT
+//{
+//	float4 position : SV_POSITION;
+//	float4 color : COLOR;
+//	float2 uv0 : TEXCOORD0;
+//	float2 uv1 : TEXCOORD1;
+//};
+
+//VS_TERRAIN_OUTPUT VSTerrain(VS_TERRAIN_INPUT input)
+//{
+//	VS_TERRAIN_OUTPUT output;
+
+//	output.position = mul(mul(mul(float4(input.position, 1.0f), gmtxGameObject), gmtxView), gmtxProjection);
+//	output.color = input.color;
+//	output.uv0 = input.uv0;
+//	output.uv1 = input.uv1;
+
+//	return(output);
+//}
+
+// ========== Tessellation을 위한 구조체 ==========
+// Hull Shader Input (VS에서 출력)
+struct HS_TERRAIN_INPUT
 {
-	float4 position : SV_POSITION;
-	float4 color : COLOR;
-	float2 uv0 : TEXCOORD0;
-	float2 uv1 : TEXCOORD1;
+    float4 position : SV_POSITION; // 월드 공간 위치
+    float4 color : COLOR;
+    float2 uv0 : TEXCOORD0;
+    float2 uv1 : TEXCOORD1;
 };
 
-VS_TERRAIN_OUTPUT VSTerrain(VS_TERRAIN_INPUT input)
+// Hull Shader Output (HS에서 출력, DS로 전달)
+struct HS_TERRAIN_OUTPUT
 {
-	VS_TERRAIN_OUTPUT output;
+    float4 position : SV_POSITION;
+    float4 color : COLOR;
+    float2 uv0 : TEXCOORD0;
+    float2 uv1 : TEXCOORD1;
+};
 
-	output.position = mul(mul(mul(float4(input.position, 1.0f), gmtxGameObject), gmtxView), gmtxProjection);
-	output.color = input.color;
-	output.uv0 = input.uv0;
-	output.uv1 = input.uv1;
+// Hull Shader Constant Output (테셀레이션 팩터 전달)
+struct HS_CONSTANT_OUTPUT
+{
+    float EdgeTessFactor[4] : SV_TessFactor;
+    float InsideTessFactor[2] : SV_InsideTessFactor;
+};
 
-	return(output);
+// Domain Shader Output (DS에서 출력, PS로 전달)
+struct DS_TERRAIN_OUTPUT
+{
+    float4 position : SV_POSITION;
+    float4 color : COLOR;
+    float2 uv0 : TEXCOORD0;
+    float2 uv1 : TEXCOORD1;
+};
+
+// ========== Vertex Shader 수정 ==========
+// VS는 Patch Control Point로 변환 (월드 변환만 수행)
+HS_TERRAIN_INPUT VSTerrain(VS_TERRAIN_INPUT input)
+{
+    HS_TERRAIN_INPUT output;
+    
+    // 월드 변환만 수행 (뷰/프로젝션은 Domain Shader에서)
+    output.position = mul(float4(input.position, 1.0f), gmtxGameObject);
+    output.color = input.color;
+    output.uv0 = input.uv0;
+    output.uv1 = input.uv1;
+    
+    return (output);
 }
 
-float4 PSTerrain(VS_TERRAIN_OUTPUT input) : SV_TARGET
+// ========== Hull Shader ==========
+[domain("quad")]
+[partitioning("fractional_even")]
+[outputtopology("triangle_cw")]
+[outputcontrolpoints(4)]
+[patchconstantfunc("HSTerrainConstant")]
+HS_TERRAIN_OUTPUT HSTerrain(InputPatch<HS_TERRAIN_INPUT, 4> input,
+                            uint uCPID : SV_OutputControlPointID)
 {
-	float4 cBaseTexColor = gtxtTerrainTexture.Sample(gssWrap, input.uv0);
-	float4 cDetailTexColor = gtxtDetailTexture.Sample(gssWrap, input.uv1);
-	//	float fAlpha = gtxtTerrainTexture.Sample(gssWrap, input.uv0);
+    HS_TERRAIN_OUTPUT output;
+    
+    // Control Point 데이터 그대로 전달
+    output.position = input[uCPID].position;
+    output.color = input[uCPID].color;
+    output.uv0 = input[uCPID].uv0;
+    output.uv1 = input[uCPID].uv1;
+    
+    return (output);
+}
 
-	float4 cColor = cBaseTexColor * 0.5f + cDetailTexColor * 0.5f;
-	//	float4 cColor = saturate(lerp(cBaseTexColor, cDetailTexColor, fAlpha));
+// ========== Hull Shader Constant Function ==========
+HS_CONSTANT_OUTPUT HSTerrainConstant(InputPatch<HS_TERRAIN_INPUT, 4> input)
+{
+    HS_CONSTANT_OUTPUT output;
+    
+    // 일단 고정된 Tessellation Factor 사용 (나중에 LOD 추가)
+    float tessFactor = 4.0f; // 기본값
+    
+    // Edge와 Inside Tessellation Factor 설정
+    //4개
+    output.EdgeTessFactor[0] = tessFactor;
+    output.EdgeTessFactor[1] = tessFactor;
+    output.EdgeTessFactor[2] = tessFactor;
+    output.EdgeTessFactor[3] = tessFactor;
+    //2개
+    output.InsideTessFactor[0] = tessFactor;
+    output.InsideTessFactor[1] = tessFactor;
+    
+    return (output);
+}
 
-	return(cColor);
+// ========== Domain Shader ==========
+[domain("quad")]
+DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
+                            float2 uv : SV_DomainLocation,
+                            const OutputPatch<HS_TERRAIN_OUTPUT, 4> patch)
+{
+    DS_TERRAIN_OUTPUT output;
+   
+    // Barycentric 보간으로 위치 계산
+    float3 position = lerp(
+        lerp(patch[0].position.xyz, patch[1].position.xyz, uv.x),
+        lerp(patch[2].position.xyz, patch[3].position.xyz, uv.x),
+        uv.y
+    );
+    
+    // UV 보간
+    float2 uv0 = lerp(
+        lerp(patch[0].uv0, patch[1].uv0, uv.x),
+        lerp(patch[2].uv0, patch[3].uv0, uv.x),
+        uv.y
+    );
+    
+    float2 uv1 = lerp(
+        lerp(patch[0].uv1, patch[1].uv1, uv.x),
+        lerp(patch[2].uv1, patch[3].uv1, uv.x),
+        uv.y
+    );
+    
+    // Color 보간
+    float4 color = lerp(
+        lerp(patch[0].color, patch[1].color, uv.x),
+        lerp(patch[2].color, patch[3].color, uv.x),
+        uv.y
+    );
+    
+    // 최종 변환 (뷰/프로젝션)
+    float4 positionW = float4(position, 1.0f);
+    output.position = mul(mul(positionW, gmtxView), gmtxProjection);
+    output.color = color;
+    output.uv0 = uv0;
+    output.uv1 = uv1;
+    
+    return (output);
+}
+
+// ========== Pixel Shader 수정 ==========
+float4 PSTerrain(DS_TERRAIN_OUTPUT input) : SV_TARGET
+{
+    float4 cBaseTexColor = gtxtTerrainTexture.Sample(gssWrap, input.uv0);
+    float4 cDetailTexColor = gtxtDetailTexture.Sample(gssWrap, input.uv1);
+    
+    float4 cColor = cBaseTexColor * 0.5f + cDetailTexColor * 0.5f;
+    
+    return (cColor);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

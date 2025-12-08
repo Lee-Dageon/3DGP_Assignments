@@ -416,8 +416,8 @@ void CGameFramework::BuildObjects()
 	m_pd3dCommandList->Close();
 
 	// 플레이어 속도 설정
-	m_pPlayer->SetMaxVelocityXZ(30.0f);
-	m_pPlayer->SetMaxVelocityY(20.0f);
+	m_pPlayer->SetMaxVelocityXZ(50.0f);
+	m_pPlayer->SetMaxVelocityY(80.0f);
 	m_pPlayer->SetFriction(70.0f);	// 마찰 계수
 
 	ID3D12CommandList *ppd3dCommandLists[] = { m_pd3dCommandList };

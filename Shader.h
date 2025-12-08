@@ -19,8 +19,14 @@ private:
 protected:
 	ID3DBlob*							m_pd3dVertexShaderBlob = NULL;
 	ID3DBlob*							m_pd3dPixelShaderBlob = NULL;
-	ID3DBlob*							m_pd3dGeometryShaderBlob = NULL; // Geometry Shader Blob 추가
-
+	// Geometry Shader Blob 추가
+	ID3DBlob*							m_pd3dGeometryShaderBlob = NULL;
+	
+	// Hull Shader Blob 추가
+	ID3DBlob* m_pd3dHullShaderBlob = NULL;
+	// Domain Shader Blob 추가
+	ID3DBlob* m_pd3dDomainShaderBlob = NULL;  
+	
 	int									m_nPipelineStates = 0;
 	ID3D12PipelineState**				m_ppd3dPipelineStates = NULL;
 
@@ -146,10 +152,11 @@ public:
 
 	virtual D3D12_SHADER_BYTECODE CreateVertexShader();
 	virtual D3D12_SHADER_BYTECODE CreatePixelShader();
-	
-	virtual D3D12_BLEND_DESC CreateBlendState();  // 이 줄 추가
 
 	virtual void CreateShader(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList, ID3D12RootSignature *pd3dGraphicsRootSignature);
+
+	// Blend State 추가
+	virtual D3D12_BLEND_DESC CreateBlendState();
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -164,7 +171,13 @@ public:
 	virtual D3D12_SHADER_BYTECODE CreateVertexShader();
 	virtual D3D12_SHADER_BYTECODE CreatePixelShader();
 
+	// Hull Shader, Domain Shader 추가
+	virtual D3D12_SHADER_BYTECODE CreateHullShader();
+	virtual D3D12_SHADER_BYTECODE CreateDomainShader();
 	virtual void CreateShader(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* pd3dCommandList, ID3D12RootSignature* pd3dGraphicsRootSignature);
+
+	// Rasterizer State 추가
+	virtual D3D12_RASTERIZER_DESC CreateRasterizerState();
 };
 
 
