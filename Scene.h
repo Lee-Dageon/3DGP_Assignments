@@ -84,7 +84,7 @@ public:
 	bool OnProcessingKeyboardMessage(HWND hWnd, UINT nMessageID, WPARAM wParam, LPARAM lParam);
 
 	virtual void CreateShaderVariables(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList);
-	virtual void UpdateShaderVariables(ID3D12GraphicsCommandList *pd3dCommandList);
+	virtual void UpdateShaderVariables(ID3D12GraphicsCommandList *pd3dCommandList, CCamera* pCamera);
 	virtual void ReleaseShaderVariables();
 
 	void BuildDefaultLightsAndMaterials();
@@ -255,6 +255,19 @@ private:
 	// 스파클 상수 버퍼 변수
 	//ID3D12Resource* m_pd3dcbSparkle = NULL;
 	//SparkleConstantBuffer* m_pcbMappedSparkle = NULL;
+
+	// Tessellation LOD 상수 버퍼
+	struct TessellationConstantBuffer
+	{
+		XMFLOAT3 cameraPosition;        // 카메라 위치
+		float tessellationFactor;       // 기본 Factor
+		float minTessellationFactor;    // 최소 Factor
+		float maxTessellationFactor;    // 최대 Factor
+		float tessellationDistance;     // 거리 기준
+	};
+
+	ID3D12Resource* m_pd3dcbTessellation = NULL;
+	TessellationConstantBuffer* m_pcbMappedTessellation = NULL;
 
 
 // AABB 디버깅 function

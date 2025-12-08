@@ -13,6 +13,7 @@ cbuffer cbCameraInfo : register(b1)
 	matrix					gmtxInverseView : packoffset(c8);
 	float3					gvCameraPosition : packoffset(c12);
 };
+
 // 게임 오브젝트 관련 상수 버퍼(월드 행렬, 재질, 텍스처 마스크 등)
 cbuffer cbGameObjectInfo : register(b2)
 {
@@ -21,11 +22,21 @@ cbuffer cbGameObjectInfo : register(b2)
 	uint					gnTexturesMask : packoffset(c8);
     float gfTime : packoffset(c9.x); // 시간 추가
 };
+
 // 스파클 정보 상수 버퍼
 cbuffer cbSparkleInfo : register(b3)
 {
     float3 gvSparkleCenter : packoffset(c0); // 스파클 중심점
     float gfSparkleMaxDistance : packoffset(c0.w); // 최대 거리
+};
+
+// Tessellation LOD 상수 버퍼
+cbuffer cbTessellationInfo : register(b5)
+{
+    float gfTessellationFactor : packoffset(c0.w); // 기본 Factor
+    float gfMinTessellationFactor : packoffset(c1.x); // 최소 Factor
+    float gfMaxTessellationFactor : packoffset(c1.y); // 최대 Factor
+    float gfTessellationDistance : packoffset(c1.z); // 거리 기준
 };
 
 #include "Light.hlsl"
@@ -268,6 +279,7 @@ struct DS_TERRAIN_OUTPUT
     float4 color : COLOR;
     float2 uv0 : TEXCOORD0;
     float2 uv1 : TEXCOORD1;
+    float tessFactor : TEXCOORD2; // Tessellation Factor 추가
 };
 
 // ========== Vertex Shader 수정 ==========
@@ -310,8 +322,20 @@ HS_CONSTANT_OUTPUT HSTerrainConstant(InputPatch<HS_TERRAIN_INPUT, 4> input)
 {
     HS_CONSTANT_OUTPUT output;
     
-    // 일단 고정된 Tessellation Factor 사용 (나중에 LOD 추가)
-    float tessFactor = 4.0f; // 기본값
+    // 패치 중심점 계산
+    float3 patchCenter = (input[0].position.xyz + input[1].position.xyz +
+                          input[2].position.xyz + input[3].position.xyz) * 0.25f;
+    
+    // 카메라로부터의 거리 계산
+    float3 toCamera = gvCameraPosition - patchCenter;
+    float distance = length(toCamera);
+    
+    // 거리 기반 Tessellation Factor 계산
+    float tessFactor = lerp(
+        gfMaxTessellationFactor,
+        gfMinTessellationFactor,
+        saturate(distance / gfTessellationDistance)
+    );
     
     // Edge와 Inside Tessellation Factor 설정
     //4개
@@ -361,6 +385,9 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
         uv.y
     );
     
+    // Tessellation Factor 전달 (EdgeTessFactor[0] 사용)
+    output.tessFactor = input.EdgeTessFactor[0];
+    
     // 최종 변환 (뷰/프로젝션)
     float4 positionW = float4(position, 1.0f);
     output.position = mul(mul(positionW, gmtxView), gmtxProjection);
@@ -374,12 +401,25 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
 // ========== Pixel Shader 수정 ==========
 float4 PSTerrain(DS_TERRAIN_OUTPUT input) : SV_TARGET
 {
+    // Tessellation Factor를 색상으로 표시
+    // Factor 범위: 1.0 ~ 64.0
+    float normalizedFactor = (input.tessFactor - 1.0f) / 63.0f; // 0.0 ~ 1.0으로 정규화
+    
+    // 빨간색 = 높은 Factor (가까움, 세밀함)
+    // 파란색 = 낮은 Factor (멂, 단순함)
+    float4 tessColor = float4(normalizedFactor, 0.0f, 1.0f - normalizedFactor, 1.0f);
+    
     float4 cBaseTexColor = gtxtTerrainTexture.Sample(gssWrap, input.uv0);
     float4 cDetailTexColor = gtxtDetailTexture.Sample(gssWrap, input.uv1);
-    
     float4 cColor = cBaseTexColor * 0.5f + cDetailTexColor * 0.5f;
     
+    // Factor 색상만 표시하려면:
+    //return tessColor;
+    
     return (cColor);
+    
+    // 원래 색상과 혼합하려면:
+    // return cColor * 0.7f + tessColor * 0.3f;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

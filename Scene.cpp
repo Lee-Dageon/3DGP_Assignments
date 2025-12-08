@@ -961,7 +961,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dDescriptorRanges[10].RegisterSpace = 0;
 	pd3dDescriptorRanges[10].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-	D3D12_ROOT_PARAMETER pd3dRootParameters[15];
+	D3D12_ROOT_PARAMETER pd3dRootParameters[16];
 
 	pd3dRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	pd3dRootParameters[0].Descriptor.ShaderRegister = 1; //Camera
@@ -1042,6 +1042,13 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[14].Descriptor.RegisterSpace = 0;
 	pd3dRootParameters[14].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 	
+	// Tessellation 상수 버퍼 파라미터 추가
+	pd3dRootParameters[15].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	pd3dRootParameters[15].Descriptor.ShaderRegister = 5; // register(b5)
+	pd3dRootParameters[15].Descriptor.RegisterSpace = 0;
+	pd3dRootParameters[15].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+
+	// 2가지의 Static Sampler 설정(샘플러 규칙)
 	D3D12_STATIC_SAMPLER_DESC pd3dSamplerDescs[2];
 
 	pd3dSamplerDescs[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
@@ -1098,13 +1105,40 @@ void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsComma
 	m_pd3dcbLights = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL, ncbElementBytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
 
 	m_pd3dcbLights->Map(0, NULL, (void**)&m_pcbMappedLights);
+
+	// Tessellation 상수 버퍼 생성
+	UINT ncbTessBytes = ((sizeof(TessellationConstantBuffer) + 255) & ~255);
+	m_pd3dcbTessellation = ::CreateBufferResource(pd3dDevice, pd3dCommandList, NULL,
+		ncbTessBytes, D3D12_HEAP_TYPE_UPLOAD,
+		D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, NULL);
+
+	m_pd3dcbTessellation->Map(0, NULL, (void**)&m_pcbMappedTessellation);
+
+	// 초기값 설정
+	if (m_pcbMappedTessellation)
+	{
+		m_pcbMappedTessellation->cameraPosition = XMFLOAT3(0.0f, 0.0f, 0.0f);
+		m_pcbMappedTessellation->tessellationFactor = 1.0f;
+		m_pcbMappedTessellation->minTessellationFactor = 1.0f;
+		m_pcbMappedTessellation->maxTessellationFactor = 64.0f;
+		m_pcbMappedTessellation->tessellationDistance = 300.0f;
+	}
 }
 
-void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList)
+// 셰이더 변수 업데이트
+void CScene::UpdateShaderVariables(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
 {
 	::memcpy(m_pcbMappedLights->m_pLights, m_pLights, sizeof(LIGHT) * m_nLights);
 	::memcpy(&m_pcbMappedLights->m_xmf4GlobalAmbient, &m_xmf4GlobalAmbient, sizeof(XMFLOAT4));
 	::memcpy(&m_pcbMappedLights->m_nLights, &m_nLights, sizeof(int));
+
+	// Tessellation 상수 버퍼 업데이트
+	if (m_pcbMappedTessellation && pCamera)
+	{
+		XMFLOAT3 cameraPos = pCamera->GetPosition();
+		m_pcbMappedTessellation->cameraPosition = cameraPos;
+		// 다른 값들은 CreateShaderVariables에서 설정한 값 유지
+	}
 }
 
 void CScene::ReleaseShaderVariables()
@@ -1117,6 +1151,15 @@ void CScene::ReleaseShaderVariables()
 
 	if (m_pTerrain) m_pTerrain->ReleaseShaderVariables();
 	if (m_pSkyBox) m_pSkyBox->ReleaseShaderVariables();
+
+	// Tessellation 상수 버퍼 해제
+	if (m_pd3dcbTessellation)
+	{
+		m_pd3dcbTessellation->Unmap(0, NULL);
+		m_pd3dcbTessellation->Release();
+		m_pd3dcbTessellation = NULL;
+		m_pcbMappedTessellation = NULL;
+	}
 }
 
 void CScene::ReleaseUploadBuffers()
@@ -1574,11 +1617,21 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 		pCamera->SetViewportsAndScissorRects(pd3dCommandList);
 		pCamera->UpdateShaderVariables(pd3dCommandList);
 
-		UpdateShaderVariables(pd3dCommandList);
-
+		UpdateShaderVariables(pd3dCommandList, pCamera);
+		
+		// Lights Constant Buffer binding
 		D3D12_GPU_VIRTUAL_ADDRESS d3dcbLightsGpuVirtualAddress = m_pd3dcbLights->GetGPUVirtualAddress();
 		pd3dCommandList->SetGraphicsRootConstantBufferView(2, d3dcbLightsGpuVirtualAddress); //Lights
 
+		// Tessellation 상수 버퍼 바인딩
+		if (m_pd3dcbTessellation)
+		{
+			D3D12_GPU_VIRTUAL_ADDRESS d3dcbTessellationGpuVirtualAddress =
+				m_pd3dcbTessellation->GetGPUVirtualAddress();
+			pd3dCommandList->SetGraphicsRootConstantBufferView(15, d3dcbTessellationGpuVirtualAddress);
+		}
+
+		// 배경 렌더링
 		if (m_pSkyBox) m_pSkyBox->Render(pd3dCommandList, pCamera);
 		if (m_pTerrain) m_pTerrain->Render(pd3dCommandList, pCamera);
 
