@@ -358,7 +358,7 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
     DS_TERRAIN_OUTPUT output;
     
     // ========== 각 Control Point의 거리 기반으로 Factor 계산 ==========
-    float baseHeightScale = 150.0f;
+    float baseHeightScale = 100.0f;
     float baseNoiseScale = 0.8f;
     
     // 각 Control Point의 거리를 기반으로 Factor 계산
@@ -416,10 +416,10 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
     heightSample3 += (noise3 - 0.5f) * noiseScale3;
     
     // 높이 계산 (각 Control Point마다 다른 스케일)
-    float height0 = (heightSample0) * heightScale0;
-    float height1 = (heightSample1) * heightScale1;
-    float height2 = (heightSample2) * heightScale2;
-    float height3 = (heightSample3) * heightScale3;
+    float height0 = (heightSample0 - 0.5f) * heightScale0;
+    float height1 = (heightSample1 - 0.5f) * heightScale1;
+    float height2 = (heightSample2 - 0.5f) * heightScale2;
+    float height3 = (heightSample3 - 0.5f) * heightScale3;
     
     // 각 Control Point의 위치에 높이 적용
     float3 position0 = patch[0].position.xyz;
@@ -551,7 +551,7 @@ struct PS_BILLBOARD_INPUT
 	float2 uv : TEXCOORD;       // 텍스처 UV 좌표
 };
 
-//Vertex Shader: 빌보드의 월드 위치를 그대로 전달합니다.
+// Billboard Vertex Shader
 GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 {
     GS_BILLBOARD_INPUT output;
@@ -588,7 +588,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
     float normalizedFactor = saturate((tessFactor - 1.0f) / 63.0f);
     
     // 높이 스케일 계산 (Domain Shader와 동일)
-    float baseHeightScale = 150.0f;
+    float baseHeightScale = 100.0f;
     float baseNoiseScale = 0.8f;
     float heightScale = baseHeightScale * normalizedFactor;
     float noiseScale = baseNoiseScale * normalizedFactor;
@@ -603,7 +603,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
     heightSample += (noise - 0.5f) * noiseScale;
     
     // 최종 높이 계산 (Domain Shader와 동일)
-    float additionalHeight = heightSample * heightScale;
+    float additionalHeight = (heightSample - 0.5f) * heightScale;
     
     // 빌보드 위치 조정
     float3 adjustedPosition = input.position;
@@ -620,7 +620,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
     // 빌보드의 크기 (가로, 세로)
-    float2 size = float2(10.0f, 10.0f);
+    float2 size = float2(5.0f, 5.0f);
 
     // 카메라의 Up 벡터와 Right 벡터를 뷰 역행렬에서 추출
     // gmtxInverseView는 cbCameraInfo에 정의됨

@@ -264,7 +264,7 @@ int CScene::CreateSparkleSystemAt(ID3D12Device* pd3dDevice,
 			// ========== 1. 파티클 생성 ==========
 			system.nParticles = nParticles;
 			system.center = position;
-			system.maxRadius = 100.0f;  // 최대 반지름
+			system.maxRadius = 30.0f;  // 최대 반지름
 			system.time = 0.0f;
 			system.bActive = true;
 

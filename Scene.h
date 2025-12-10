@@ -228,7 +228,7 @@ private:
 		SparkleParticle* pParticles = NULL;
 		int nParticles = 0;
 		XMFLOAT3 center;
-		float maxRadius = 100.0f;
+		float maxRadius = 0.0f;
 		float time = 0.0f;
 		bool bActive = false;
 
