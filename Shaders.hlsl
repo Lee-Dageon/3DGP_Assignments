@@ -350,20 +350,97 @@ HS_CONSTANT_OUTPUT HSTerrainConstant(InputPatch<HS_TERRAIN_INPUT, 4> input)
     return (output);
 }
 
-// ========== Domain Shader ==========
 [domain("quad")]
 DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
                             float2 uv : SV_DomainLocation,
                             const OutputPatch<HS_TERRAIN_OUTPUT, 4> patch)
 {
     DS_TERRAIN_OUTPUT output;
-   
-    // Barycentric 보간으로 위치 계산
-    float3 position = lerp(
-        lerp(patch[0].position.xyz, patch[1].position.xyz, uv.x),
-        lerp(patch[2].position.xyz, patch[3].position.xyz, uv.x),
+    
+    // ========== 각 Control Point의 거리 기반으로 Factor 계산 ==========
+    float baseHeightScale = 150.0f;
+    float baseNoiseScale = 0.8f;
+    
+    // 각 Control Point의 거리를 기반으로 Factor 계산
+    float3 toCamera0 = gvCameraPosition - patch[0].position.xyz;
+    float3 toCamera1 = gvCameraPosition - patch[1].position.xyz;
+    float3 toCamera2 = gvCameraPosition - patch[2].position.xyz;
+    float3 toCamera3 = gvCameraPosition - patch[3].position.xyz;
+    
+    float distance0 = length(toCamera0);
+    float distance1 = length(toCamera1);
+    float distance2 = length(toCamera2);
+    float distance3 = length(toCamera3);
+    
+    // 각 Control Point의 Tessellation Factor 계산
+    float tessFactor0 = lerp(gfMaxTessellationFactor, gfMinTessellationFactor, saturate(distance0 / gfTessellationDistance));
+    float tessFactor1 = lerp(gfMaxTessellationFactor, gfMinTessellationFactor, saturate(distance1 / gfTessellationDistance));
+    float tessFactor2 = lerp(gfMaxTessellationFactor, gfMinTessellationFactor, saturate(distance2 / gfTessellationDistance));
+    float tessFactor3 = lerp(gfMaxTessellationFactor, gfMinTessellationFactor, saturate(distance3 / gfTessellationDistance));
+    
+    // 각 Control Point의 normalizedFactor 계산
+    float normalizedFactor0 = saturate((tessFactor0 - 1.0f) / 63.0f);
+    float normalizedFactor1 = saturate((tessFactor1 - 1.0f) / 63.0f);
+    float normalizedFactor2 = saturate((tessFactor2 - 1.0f) / 63.0f);
+    float normalizedFactor3 = saturate((tessFactor3 - 1.0f) / 63.0f);
+    
+    // 각 Control Point의 높이 스케일 계산
+    float heightScale0 = baseHeightScale * normalizedFactor0;
+    float heightScale1 = baseHeightScale * normalizedFactor1;
+    float heightScale2 = baseHeightScale * normalizedFactor2;
+    float heightScale3 = baseHeightScale * normalizedFactor3;
+    
+    float noiseScale0 = baseNoiseScale * normalizedFactor0;
+    float noiseScale1 = baseNoiseScale * normalizedFactor1;
+    float noiseScale2 = baseNoiseScale * normalizedFactor2;
+    float noiseScale3 = baseNoiseScale * normalizedFactor3;
+    // ============================================
+    
+    // 각 Control Point의 높이 계산 (노이즈 추가)
+    // 노이즈 함수
+    float noise0 = frac(sin(dot(patch[0].uv0, float2(12.9898, 78.233))) * 43758.5453);
+    float noise1 = frac(sin(dot(patch[1].uv0, float2(12.9898, 78.233))) * 43758.5453);
+    float noise2 = frac(sin(dot(patch[2].uv0, float2(12.9898, 78.233))) * 43758.5453);
+    float noise3 = frac(sin(dot(patch[3].uv0, float2(12.9898, 78.233))) * 43758.5453);
+    
+    // Height Map 샘플링
+    float heightSample0 = gtxtAlphaTexture.SampleLevel(gssWrap, patch[0].uv0, 0).r;
+    float heightSample1 = gtxtAlphaTexture.SampleLevel(gssWrap, patch[1].uv0, 0).r;
+    float heightSample2 = gtxtAlphaTexture.SampleLevel(gssWrap, patch[2].uv0, 0).r;
+    float heightSample3 = gtxtAlphaTexture.SampleLevel(gssWrap, patch[3].uv0, 0).r;
+    
+    // 노이즈 추가 (각 Control Point마다 다른 변형, Factor에 따라 조정됨)
+    heightSample0 += (noise0 - 0.5f) * noiseScale0;
+    heightSample1 += (noise1 - 0.5f) * noiseScale1;
+    heightSample2 += (noise2 - 0.5f) * noiseScale2;
+    heightSample3 += (noise3 - 0.5f) * noiseScale3;
+    
+    // 높이 계산 (각 Control Point마다 다른 스케일)
+    float height0 = (heightSample0) * heightScale0;
+    float height1 = (heightSample1) * heightScale1;
+    float height2 = (heightSample2) * heightScale2;
+    float height3 = (heightSample3) * heightScale3;
+    
+    // 각 Control Point의 위치에 높이 적용
+    float3 position0 = patch[0].position.xyz;
+    position0.y += height0;
+    
+    float3 position1 = patch[1].position.xyz;
+    position1.y += height1;
+    
+    float3 position2 = patch[2].position.xyz;
+    position2.y += height2;
+    
+    float3 position3 = patch[3].position.xyz;
+    position3.y += height3;
+    
+    // 높이가 적용된 Control Point들을 보간
+    float3 positionW = lerp(
+        lerp(position0, position1, uv.x),
+        lerp(position2, position3, uv.x),
         uv.y
     );
+    // ============================================
     
     // UV 보간
     float2 uv0 = lerp(
@@ -385,12 +462,12 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
         uv.y
     );
     
-    // Tessellation Factor 전달 (EdgeTessFactor[0] 사용)
+    // Tessellation Factor 전달
     output.tessFactor = input.EdgeTessFactor[0];
     
     // 최종 변환 (뷰/프로젝션)
-    float4 positionW = float4(position, 1.0f);
-    output.position = mul(mul(positionW, gmtxView), gmtxProjection);
+    float4 position_World = float4(positionW, 1.0f);
+    output.position = mul(mul(position_World, gmtxView), gmtxProjection);
     output.color = color;
     output.uv0 = uv0;
     output.uv1 = uv1;
@@ -405,9 +482,9 @@ float4 PSTerrain(DS_TERRAIN_OUTPUT input) : SV_TARGET
     // Factor 범위: 1.0 ~ 64.0
     float normalizedFactor = (input.tessFactor - 1.0f) / 63.0f; // 0.0 ~ 1.0으로 정규화
     
-    // 빨간색 = 높은 Factor (가까움, 세밀함)
-    // 파란색 = 낮은 Factor (멂, 단순함)
-    float4 tessColor = float4(normalizedFactor, 0.0f, 1.0f - normalizedFactor, 1.0f);
+    // 빨간색 = 높은 Factor
+    // 초록색 = 낮은 Factor
+    float4 tessColor = float4(normalizedFactor, 1.0f - normalizedFactor, 0.0f, 1.0f);
     
     float4 cBaseTexColor = gtxtTerrainTexture.Sample(gssWrap, input.uv0);
     float4 cDetailTexColor = gtxtDetailTexture.Sample(gssWrap, input.uv1);
@@ -415,11 +492,10 @@ float4 PSTerrain(DS_TERRAIN_OUTPUT input) : SV_TARGET
     
     // Factor 색상만 표시하려면:
     //return tessColor;
-    
-    return (cColor);
+    //return (cColor);
     
     // 원래 색상과 혼합하려면:
-    // return cColor * 0.7f + tessColor * 0.3f;
+    return cColor * 0.8f + tessColor * 0.2f;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -479,9 +555,62 @@ struct PS_BILLBOARD_INPUT
 GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 {
     GS_BILLBOARD_INPUT output;
-    output.position = input.position;
-    //output.size = input.size; // 추가
-    //output.type = input.type; // 추가
+    
+    // ========== Domain Shader와 동일한 높이 계산 ==========
+    // 지형 크기 (257 * 18.0 = 4626.0)
+    float terrainWidth = 4626.0f;
+    float terrainLength = 4626.0f;
+    
+    // 월드 좌표를 Height Map 픽셀 좌표로 변환
+    float pixelX = input.position.x / 18.0f;
+    float pixelZ = input.position.z / 18.0f;
+    
+    int heightMapSize = 257;
+    
+    // Domain Shader와 동일한 UV 계산
+    float2 terrainUV = float2(
+        pixelX / float(heightMapSize - 1),
+        float(heightMapSize - 1 - pixelZ) / float(heightMapSize - 1)
+    );
+    
+    // 카메라로부터의 거리 계산
+    float3 toCamera = gvCameraPosition - input.position;
+    float distance = length(toCamera);
+    
+    // Tessellation Factor 계산 (Domain Shader와 동일)
+    float tessFactor = lerp(
+        gfMaxTessellationFactor,
+        gfMinTessellationFactor,
+        saturate(distance / gfTessellationDistance)
+    );
+    
+    // normalizedFactor 계산
+    float normalizedFactor = saturate((tessFactor - 1.0f) / 63.0f);
+    
+    // 높이 스케일 계산 (Domain Shader와 동일)
+    float baseHeightScale = 150.0f;
+    float baseNoiseScale = 0.8f;
+    float heightScale = baseHeightScale * normalizedFactor;
+    float noiseScale = baseNoiseScale * normalizedFactor;
+    
+    // 노이즈 계산 (Domain Shader와 동일)
+    float noise = frac(sin(dot(terrainUV, float2(12.9898, 78.233))) * 43758.5453);
+    
+    // Height Map 샘플링 (Domain Shader와 동일)
+    float heightSample = gtxtAlphaTexture.SampleLevel(gssWrap, terrainUV, 0).r;
+    
+    // 노이즈 추가 (Domain Shader와 동일)
+    heightSample += (noise - 0.5f) * noiseScale;
+    
+    // 최종 높이 계산 (Domain Shader와 동일)
+    float additionalHeight = heightSample * heightScale;
+    
+    // 빌보드 위치 조정
+    float3 adjustedPosition = input.position;
+    adjustedPosition.y += additionalHeight;
+    // ============================================
+    
+    output.position = adjustedPosition;
     return output;
 }
 
@@ -491,7 +620,7 @@ GS_BILLBOARD_INPUT VSBillboard(VS_BILLBOARD_INPUT input)
 void GSBillboard(point GS_BILLBOARD_INPUT input[1], inout TriangleStream<PS_BILLBOARD_INPUT> outputStream)
 {
     // 빌보드의 크기 (가로, 세로)
-    float2 size = float2(11.0f, 11.0f);
+    float2 size = float2(10.0f, 10.0f);
 
     // 카메라의 Up 벡터와 Right 벡터를 뷰 역행렬에서 추출
     // gmtxInverseView는 cbCameraInfo에 정의됨

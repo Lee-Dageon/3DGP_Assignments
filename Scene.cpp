@@ -616,7 +616,7 @@ void CScene::BuildObjects(ID3D12Device* pd3dDevice, ID3D12GraphicsCommandList* p
 
 	// 빌보드 텍스처 로드
 	m_pBillboardTexture = new CTexture(1, RESOURCE_TEXTURE2D, 0, 1);
-	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Grass01.dds", RESOURCE_TEXTURE2D, 0); // Example texture
+	m_pBillboardTexture->LoadTextureFromDDSFile(pd3dDevice, pd3dCommandList, L"Model/Textures/Flower01.dds", RESOURCE_TEXTURE2D, 0); // Example texture
 	CScene::CreateShaderResourceView(pd3dDevice, m_pBillboardTexture, 0);
 	m_pBillboardTexture->SetRootParameterIndex(0, 12); // 빌보드 텍스처 루트 파라미터 인덱스 (t17)
 	
@@ -1022,7 +1022,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[11].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 	pd3dRootParameters[11].DescriptorTable.NumDescriptorRanges = 1;
 	pd3dRootParameters[11].DescriptorTable.pDescriptorRanges = &(pd3dDescriptorRanges[8]);
-	pd3dRootParameters[11].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	pd3dRootParameters[11].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;	//Domain Shader도 사용할 수 있도록 ALL 로 수정
 	
 	// 빌보드 텍스처 파라미터 추가
 	pd3dRootParameters[12].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
@@ -1062,7 +1062,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dSamplerDescs[0].MaxLOD = D3D12_FLOAT32_MAX;
 	pd3dSamplerDescs[0].ShaderRegister = 0;
 	pd3dSamplerDescs[0].RegisterSpace = 0;
-	pd3dSamplerDescs[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+	pd3dSamplerDescs[0].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;	// Domain에서 사용할 수 있도록 ALL 로 수정
 
 	pd3dSamplerDescs[1].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
 	pd3dSamplerDescs[1].AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
@@ -1121,7 +1121,7 @@ void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsComma
 		m_pcbMappedTessellation->tessellationFactor = 1.0f;
 		m_pcbMappedTessellation->minTessellationFactor = 1.0f;
 		m_pcbMappedTessellation->maxTessellationFactor = 64.0f;
-		m_pcbMappedTessellation->tessellationDistance = 300.0f;
+		m_pcbMappedTessellation->tessellationDistance = 500.0f;
 	}
 }
 
