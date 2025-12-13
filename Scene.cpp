@@ -1121,7 +1121,7 @@ void CScene::CreateShaderVariables(ID3D12Device* pd3dDevice, ID3D12GraphicsComma
 		m_pcbMappedTessellation->tessellationFactor = 1.0f;
 		m_pcbMappedTessellation->minTessellationFactor = 1.0f;
 		m_pcbMappedTessellation->maxTessellationFactor = 64.0f;
-		m_pcbMappedTessellation->tessellationDistance = 500.0f;
+		m_pcbMappedTessellation->tessellationDistance = 1000.0f;
 	}
 }
 

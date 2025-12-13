@@ -510,7 +510,7 @@ D3D12_BLEND_DESC CPlayerShader::CreateBlendState()
 	D3D12_BLEND_DESC d3dBlendDesc = CShader::CreateBlendState();
 	d3dBlendDesc.RenderTarget[0].BlendEnable = TRUE;
 	d3dBlendDesc.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;  // 새 색상을 그대로 사용
-	d3dBlendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;  // 배경 색상을 그대로 사용
+	d3dBlendDesc.RenderTarget[0].DestBlend = D3D12_BLEND_ZERO;  
 	d3dBlendDesc.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;  // 더하기
 	return d3dBlendDesc;
 }
