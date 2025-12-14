@@ -62,6 +62,9 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 
 	BuildObjects(); // m_pDescriptorHeap이 여기에서 생성됨
 
+	// 히스토리 버퍼 생성
+	CreateHistoryBuffer();
+
 	return(true);
 }
 
@@ -338,6 +341,67 @@ void CGameFramework::CreateIntermediateRenderTargetSRV()
 	CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
 }
 
+void CGameFramework::CreateHistoryBuffer()
+{
+	// BuildObjects() 이후에 호출되어야 함 (m_pDescriptorHeap이 초기화된 후)
+	if (!m_pd3dDevice || !CScene::m_pDescriptorHeap)
+	{
+		return; // 안전 체크
+	}
+
+	// 히스토리 버퍼 텍스처 생성 (UAV 필요)
+	D3D12_CLEAR_VALUE d3dClearValue;
+	d3dClearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dClearValue.Color[0] = 0.0f;
+	d3dClearValue.Color[1] = 0.125f;
+	d3dClearValue.Color[2] = 0.3f;
+	d3dClearValue.Color[3] = 1.0f;
+
+	m_pd3dHistoryBuffer = ::CreateTexture2DResource(
+		m_pd3dDevice,
+		m_pd3dCommandList,
+		m_nWndClientWidth,
+		m_nWndClientHeight,
+		1, // DepthOrArraySize
+		1, // MipLevels
+		DXGI_FORMAT_R8G8B8A8_UNORM,
+		D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,  // UAV 필요
+		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+		&d3dClearValue
+	);
+
+	// SRV 생성 (읽기용)
+	D3D12_SHADER_RESOURCE_VIEW_DESC d3dSrvDesc;
+	::ZeroMemory(&d3dSrvDesc, sizeof(D3D12_SHADER_RESOURCE_VIEW_DESC));
+	d3dSrvDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dSrvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+	d3dSrvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	d3dSrvDesc.Texture2D.MipLevels = 1;
+	d3dSrvDesc.Texture2D.MostDetailedMip = 0;
+	d3dSrvDesc.Texture2D.PlaneSlice = 0;
+	d3dSrvDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dSrvCPUHandle = CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle;
+	m_pd3dDevice->CreateShaderResourceView(m_pd3dHistoryBuffer, &d3dSrvDesc, d3dSrvCPUHandle);
+	m_d3dHistoryBufferSrvGPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle;
+	CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+	CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+
+	// UAV 생성 (쓰기용) - CBV_SRV_UAV Heap 사용
+	D3D12_UNORDERED_ACCESS_VIEW_DESC d3dUavDesc;
+	::ZeroMemory(&d3dUavDesc, sizeof(D3D12_UNORDERED_ACCESS_VIEW_DESC));
+	d3dUavDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dUavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+	d3dUavDesc.Texture2D.MipSlice = 0;
+	d3dUavDesc.Texture2D.PlaneSlice = 0;
+
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dUavCPUHandle = CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle;
+	m_pd3dDevice->CreateUnorderedAccessView(m_pd3dHistoryBuffer, NULL, &d3dUavDesc, d3dUavCPUHandle);
+	m_d3dHistoryBufferUavGPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle;
+	CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+	CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+}
+
 void CGameFramework::ChangeSwapChainState()
 {
 	WaitForGpuComplete();
@@ -475,6 +539,9 @@ void CGameFramework::OnDestroy()
 
 	// 중간 렌더 타겟 해제
 	if (m_pd3dIntermediateRenderTarget) m_pd3dIntermediateRenderTarget->Release();
+
+	// 히스토리 버퍼 해제
+	if (m_pd3dHistoryBuffer) m_pd3dHistoryBuffer->Release();
 
 #if defined(_DEBUG)
 	IDXGIDebug1	*pdxgiDebug = NULL;

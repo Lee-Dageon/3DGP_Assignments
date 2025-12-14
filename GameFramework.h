@@ -34,7 +34,8 @@ public:
 	void ChangeSwapChainState();
 	void CreateIntermediateRenderTarget();
 	void CreateIntermediateRenderTargetSRV(); // SRV 생성 함수 추가
-		
+	void CreateHistoryBuffer();  // 히스토리 버퍼 생성 함수 추가
+
     void BuildObjects();
     void ReleaseObjects();
 
@@ -86,12 +87,17 @@ private:
 	UINT64						m_nFenceValues[m_nSwapChainBuffers];
 	HANDLE						m_hFenceEvent;
 
-	// �߰� ���� Ÿ�� (��� ������)
+	// 중간 렌더 타겟 (모션 블러용)
 	ID3D12Resource				*m_pd3dIntermediateRenderTarget = NULL;
 	D3D12_CPU_DESCRIPTOR_HANDLE	m_d3dIntermediateRtvCPUDescriptorHandle;
 	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dIntermediateSrvGPUDescriptorHandle;
 	UINT							m_nIntermediateRtvDescriptorIndex = 0;
 	UINT							m_nIntermediateSrvDescriptorIndex = 0;
+
+	// 히스토리 버퍼 (이전 프레임 저장용)
+	ID3D12Resource* m_pd3dHistoryBuffer = NULL;
+	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dHistoryBufferSrvGPUDescriptorHandle;  // 읽기용 (SRV)
+	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dHistoryBufferUavGPUDescriptorHandle; // 쓰기용 (UAV)
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;
