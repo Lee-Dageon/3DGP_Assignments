@@ -620,7 +620,6 @@ void CGameFramework::CreateMotionBlurConstantBuffer()
 		pMotionBlurCB->gScreenSize[0] = m_nWndClientWidth;
 		pMotionBlurCB->gScreenSize[1] = m_nWndClientHeight;
 		pMotionBlurCB->gBlendFactor = 0.0f;  // 기본값: 70% 현재 프레임, 30% 이전 프레임
-		pMotionBlurCB->gTime = 0.0f;
 	}
 }
 
@@ -1042,8 +1041,6 @@ void CGameFramework::FrameAdvance()
 		// 속도가 빠를수록 블렌딩 비율 낮춤 (더 많은 이전 프레임 보임 = 더 많은 블러)
 		float normalizedSpeed = min(speed / maxSpeed, 1.0f);
 		pMotionBlurCB->gBlendFactor = 1.0f - (normalizedSpeed * 0.8f);
-
-		pMotionBlurCB->gTime = m_GameTimer.GetTotalTime();
 	}
 
 	// ========== 첫 프레임 체크 ==========

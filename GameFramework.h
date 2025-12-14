@@ -44,7 +44,6 @@ public:
 	{
 		UINT gScreenSize[2];      // 화면 해상도 (width, height)
 		float gBlendFactor;       // 현재 프레임 가중치 (0.0 ~ 1.0)
-		float gTime;              // 시간
 	};
 	
 	void CreateOutputTexture();  // 출력 텍스처 생성 함수 추가
