@@ -36,6 +36,7 @@ public:
 	void CreateIntermediateRenderTargetSRV(); // SRV 생성 함수
 	void CreateHistoryBuffer();  // 히스토리 버퍼 생성 함수
 	void CreateComputeRootSignature();  // Compute Root Signature 생성 함수
+	void CreateComputePipelineState();  // Compute Pipeline State 생성 함수 추가
 
     void BuildObjects();
     void ReleaseObjects();

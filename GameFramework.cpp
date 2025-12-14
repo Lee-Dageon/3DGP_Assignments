@@ -68,6 +68,9 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 	// Compute Root Signature 생성
 	CreateComputeRootSignature();
 
+	// Compute Pipeline State 생성
+	CreateComputePipelineState();
+
 	return(true);
 }
 
@@ -505,6 +508,59 @@ void CGameFramework::CreateComputeRootSignature()
 	if (pd3dSignatureBlob) pd3dSignatureBlob->Release();
 }
 
+// Compute Pipeline State 생성
+void CGameFramework::CreateComputePipelineState()
+{
+	if (!m_pd3dDevice || !m_pd3dComputeRootSignature)
+	{
+		return; // 안전 체크
+	}
+
+	// 계산 셰이더 컴파일
+	ID3DBlob* pd3dErrorBlob = NULL;
+	HRESULT hResult = ::D3DCompileFromFile(
+		L"MotionBlurComputeShader.hlsl",
+		NULL,
+		D3D_COMPILE_STANDARD_FILE_INCLUDE,
+		"CSTemporalMotionBlur",  // 셰이더 함수 이름
+		"cs_5_1",  // Compute Shader 프로파일
+		D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION,  // 디버그 모드
+		0,
+		&m_pd3dComputeShaderBlob,
+		&pd3dErrorBlob
+	);
+
+	if (pd3dErrorBlob)
+	{
+		OutputDebugStringA((char*)pd3dErrorBlob->GetBufferPointer());
+		pd3dErrorBlob->Release();
+	}
+
+	if (FAILED(hResult) || !m_pd3dComputeShaderBlob)
+	{
+		return; // 컴파일 실패
+	}
+
+	// Compute Pipeline State Description
+	D3D12_COMPUTE_PIPELINE_STATE_DESC d3dComputePipelineStateDesc;
+	::ZeroMemory(&d3dComputePipelineStateDesc, sizeof(D3D12_COMPUTE_PIPELINE_STATE_DESC));
+
+	d3dComputePipelineStateDesc.pRootSignature = m_pd3dComputeRootSignature;
+	d3dComputePipelineStateDesc.CS.pShaderBytecode = m_pd3dComputeShaderBlob->GetBufferPointer();
+	d3dComputePipelineStateDesc.CS.BytecodeLength = m_pd3dComputeShaderBlob->GetBufferSize();
+	d3dComputePipelineStateDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+
+	// Compute Pipeline State 생성
+	hResult = m_pd3dDevice->CreateComputePipelineState(&d3dComputePipelineStateDesc, __uuidof(ID3D12PipelineState), (void**)&m_pd3dComputePipelineState);
+
+	if (FAILED(hResult))
+	{
+		// 에러 처리
+		if (m_pd3dComputeShaderBlob) m_pd3dComputeShaderBlob->Release();
+		m_pd3dComputeShaderBlob = NULL;
+	}
+}
+
 void CGameFramework::ChangeSwapChainState()
 {
 	WaitForGpuComplete();
@@ -648,6 +704,10 @@ void CGameFramework::OnDestroy()
 
 	// Compute Root Signature 해제
 	if (m_pd3dComputeRootSignature) m_pd3dComputeRootSignature->Release();
+
+	// Compute Pipeline State 해제
+	if (m_pd3dComputePipelineState) m_pd3dComputePipelineState->Release();
+	if (m_pd3dComputeShaderBlob) m_pd3dComputeShaderBlob->Release();
 
 #if defined(_DEBUG)
 	IDXGIDebug1	*pdxgiDebug = NULL;
