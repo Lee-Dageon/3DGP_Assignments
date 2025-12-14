@@ -33,8 +33,9 @@ public:
 
 	void ChangeSwapChainState();
 	void CreateIntermediateRenderTarget();
-	void CreateIntermediateRenderTargetSRV(); // SRV 생성 함수 추가
-	void CreateHistoryBuffer();  // 히스토리 버퍼 생성 함수 추가
+	void CreateIntermediateRenderTargetSRV(); // SRV 생성 함수
+	void CreateHistoryBuffer();  // 히스토리 버퍼 생성 함수
+	void CreateComputeRootSignature();  // Compute Root Signature 생성 함수
 
     void BuildObjects();
     void ReleaseObjects();
@@ -98,6 +99,13 @@ private:
 	ID3D12Resource* m_pd3dHistoryBuffer = NULL;
 	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dHistoryBufferSrvGPUDescriptorHandle;  // 읽기용 (SRV)
 	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dHistoryBufferUavGPUDescriptorHandle; // 쓰기용 (UAV)
+
+	// Compute Root Signature (계산 셰이더용)
+	ID3D12RootSignature* m_pd3dComputeRootSignature = NULL;
+
+	// Compute Pipeline State (계산 셰이더용)
+	ID3D12PipelineState* m_pd3dComputePipelineState = NULL;
+	ID3DBlob* m_pd3dComputeShaderBlob = NULL;
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;
