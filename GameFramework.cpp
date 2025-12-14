@@ -62,6 +62,9 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 	// 중간 렌더 타겟 SRV 생성
 	CreateIntermediateRenderTargetSRV();
 
+	// 출력 텍스처 생성 UAV
+	CreateOutputTexture();
+
 	// 히스토리 버퍼 생성
 	CreateHistoryBuffer();
 
@@ -73,9 +76,6 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 
 	// 모션 블러 상수 버퍼 생성
 	CreateMotionBlurConstantBuffer();
-
-	// 출력 텍스처 생성 UAV
-	CreateOutputTexture();
 
 	return(true);
 }
@@ -379,8 +379,30 @@ void CGameFramework::CreateHistoryBuffer()
 		DXGI_FORMAT_R8G8B8A8_UNORM,
 		D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,  // UAV 필요
 		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-		&d3dClearValue
+		NULL // &d3dClearValue
 	);
+
+	//디버깅
+	//// 히스토리 버퍼 생성 실패 체크
+	//if (!m_pd3dHistoryBuffer)
+	//{
+	//	char szErrorMsg[256];
+	//	sprintf_s(szErrorMsg, "ERROR: CreateHistoryBuffer() failed - m_pd3dHistoryBuffer is NULL\n");
+	//	OutputDebugStringA(szErrorMsg);
+	//	sprintf_s(szErrorMsg, "  Width: %d, Height: %d\n", m_nWndClientWidth, m_nWndClientHeight);
+	//	OutputDebugStringA(szErrorMsg);
+	//	sprintf_s(szErrorMsg, "  Device: %p, CommandList: %p\n", m_pd3dDevice, m_pd3dCommandList);
+	//	OutputDebugStringA(szErrorMsg);
+	//	return; // 실패하면 리턴
+	//}
+
+	////////// 디버깅
+	//// 히스토리 버퍼 생성 실패 체크
+	//if (!m_pd3dHistoryBuffer)
+	//{
+	//	OutputDebugStringA("ERROR: CreateHistoryBuffer() failed - m_pd3dHistoryBuffer is NULL\n");
+	//	return; // 실패하면 리턴
+	//}
 
 	// SRV 생성 (읽기용)
 	D3D12_SHADER_RESOURCE_VIEW_DESC d3dSrvDesc;
@@ -597,7 +619,7 @@ void CGameFramework::CreateMotionBlurConstantBuffer()
 		MotionBlurConstantBuffer* pMotionBlurCB = (MotionBlurConstantBuffer*)m_pcbMappedMotionBlur;
 		pMotionBlurCB->gScreenSize[0] = m_nWndClientWidth;
 		pMotionBlurCB->gScreenSize[1] = m_nWndClientHeight;
-		pMotionBlurCB->gBlendFactor = 0.7f;  // 기본값: 70% 현재 프레임, 30% 이전 프레임
+		pMotionBlurCB->gBlendFactor = 0.0f;  // 기본값: 70% 현재 프레임, 30% 이전 프레임
 		pMotionBlurCB->gTime = 0.0f;
 	}
 }
@@ -628,7 +650,7 @@ void CGameFramework::CreateOutputTexture()
 		DXGI_FORMAT_R8G8B8A8_UNORM,
 		D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,  // UAV 필요
 		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-		&d3dClearValue
+		NULL // &d3dClearValue
 	);
 
 	// UAV 생성 (쓰기용)
@@ -826,11 +848,6 @@ void CGameFramework::BuildObjects()
 
 	m_pd3dCommandList->Close();
 
-	// 플레이어 속도 설정
-	m_pPlayer->SetMaxVelocityXZ(50.0f);
-	m_pPlayer->SetMaxVelocityY(80.0f);
-	m_pPlayer->SetFriction(70.0f);	// 마찰 계수
-
 	ID3D12CommandList *ppd3dCommandLists[] = { m_pd3dCommandList };
 	m_pd3dCommandQueue->ExecuteCommandLists(1, ppd3dCommandLists);
 
@@ -866,6 +883,28 @@ void CGameFramework::ProcessInput()
 			if (pKeysBuffer['D'] & 0xF0) dwDirection |= DIR_RIGHT;
 			if (pKeysBuffer['Q'] & 0xF0) dwDirection |= DIR_UP;
 			if (pKeysBuffer['R'] & 0xF0) dwDirection |= DIR_DOWN;
+
+			// Shift 키가 눌렸는지 확인
+			bool bShiftPressed = (pKeysBuffer[VK_SHIFT] & 0xF0) != 0;
+
+			// WASD 중 하나라도 눌렸는지 확인
+			bool bWASDPressed = (pKeysBuffer['W'] & 0xF0) || (pKeysBuffer['A'] & 0xF0) ||
+				(pKeysBuffer['S'] & 0xF0) || (pKeysBuffer['D'] & 0xF0);
+
+			// Shift + WASD가 눌렸으면 최대 속도를 100으로 설정, 아니면 기본값 50으로 설정
+			if (bShiftPressed && bWASDPressed)
+			{
+				// 플레이어 속도 설정
+				m_pPlayer->SetMaxVelocityXZ(150.0f);
+				m_pPlayer->SetMaxVelocityY(80.0f);
+				m_pPlayer->SetFriction(80.0f);	// 마찰 계수
+			}
+			else
+			{
+				m_pPlayer->SetMaxVelocityXZ(50.0f);
+				m_pPlayer->SetMaxVelocityY(50.0f);
+				m_pPlayer->SetFriction(70.0f);	// 마찰 계수
+			}
 
 			float cxDelta = 0.0f, cyDelta = 0.0f;
 			POINT ptCursorPos;
@@ -986,29 +1025,172 @@ void CGameFramework::FrameAdvance()
 		if (m_pScene) m_pScene->Render(m_pd3dCommandList, NULL);
 	}
 
-	// ========== 중간 렌더 타겟을 COPY_SOURCE 상태로 전환 ==========
-	d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
-	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
-	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	// ========== 모션 블러 상수 버퍼 업데이트 ==========
+	if (m_pcbMappedMotionBlur && m_pPlayer)
+	{
+		MotionBlurConstantBuffer* pMotionBlurCB = (MotionBlurConstantBuffer*)m_pcbMappedMotionBlur;
 
-	// ========== Swap Chain Back Buffer를 COPY_DEST 상태로 전환 ==========
-	d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
-	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
-	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+		// 화면 해상도 업데이트
+		pMotionBlurCB->gScreenSize[0] = m_nWndClientWidth;
+		pMotionBlurCB->gScreenSize[1] = m_nWndClientHeight;
 
-	// ========== 중간 렌더 타겟을 Swap Chain Back Buffer로 복사 ==========
-	m_pd3dCommandList->CopyResource(m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex], m_pd3dIntermediateRenderTarget);
+		// 플레이어 속도에 따라 블렌딩 비율 조절
+		XMFLOAT3 velocity = m_pPlayer->GetVelocity();
+		float speed = sqrtf(velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z);
+		float maxSpeed = 100.0f; // 플레이어 최대 속도
 
-	// ========== Swap Chain Back Buffer를 PRESENT 상태로 전환 ==========
-	d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
-	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+		// 속도가 빠를수록 블렌딩 비율 낮춤 (더 많은 이전 프레임 보임 = 더 많은 블러)
+		float normalizedSpeed = min(speed / maxSpeed, 1.0f);
+		pMotionBlurCB->gBlendFactor = 1.0f - (normalizedSpeed * 0.8f);
+
+		pMotionBlurCB->gTime = m_GameTimer.GetTotalTime();
+	}
+
+	// ========== 첫 프레임 체크 ==========
+	static bool bFirstFrame = true;
+
+	if (bFirstFrame)
+	{
+		// 첫 프레임: 히스토리 버퍼를 중간 렌더 타겟으로 초기화
+		bFirstFrame = false;
+
+		// ========== 중간 렌더 타겟을 COPY_SOURCE 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 히스토리 버퍼를 COPY_DEST 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dHistoryBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 중간 렌더 타겟을 히스토리 버퍼로 복사 ==========
+		m_pd3dCommandList->CopyResource(m_pd3dHistoryBuffer, m_pd3dIntermediateRenderTarget);
+
+		// ========== 히스토리 버퍼를 UNORDERED_ACCESS 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dHistoryBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== Swap Chain Back Buffer를 COPY_DEST 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 중간 렌더 타겟을 Swap Chain Back Buffer로 복사 ==========
+		m_pd3dCommandList->CopyResource(m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex], m_pd3dIntermediateRenderTarget);
+
+		// ========== Swap Chain Back Buffer를 PRESENT 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	}
+	else
+	{
+		// 두 번째 프레임부터: 계산 셰이더 실행
+
+		// ========== 중간 렌더 타겟을 SHADER_RESOURCE 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 히스토리 버퍼를 SHADER_RESOURCE 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dHistoryBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 출력 텍스처를 UNORDERED_ACCESS 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dOutputTexture;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 계산 셰이더 실행 ==========
+		// Compute Root Signature 설정
+		m_pd3dCommandList->SetComputeRootSignature(m_pd3dComputeRootSignature);
+
+		// Compute Pipeline State 설정
+		m_pd3dCommandList->SetPipelineState(m_pd3dComputePipelineState);
+
+		// Descriptor Heap 설정
+		ID3D12DescriptorHeap* ppHeaps[] = { CScene::m_pDescriptorHeap->m_pd3dCbvSrvDescriptorHeap };
+		m_pd3dCommandList->SetDescriptorHeaps(1, ppHeaps);
+
+		// 상수 버퍼 바인딩 (b0)
+		D3D12_GPU_VIRTUAL_ADDRESS d3dGpuVirtualAddress = m_pd3dcbMotionBlur->GetGPUVirtualAddress();
+		m_pd3dCommandList->SetComputeRootConstantBufferView(0, d3dGpuVirtualAddress);
+
+		// SRV Descriptor Table 바인딩 (t0: gCurrentFrame, t1: gHistoryBuffer)
+		// 중간 렌더 타겟 SRV가 시작 위치 (t0)
+		// 히스토리 버퍼 SRV는 그 다음 위치 (t1) - 연속된 descriptor여야 함
+		m_pd3dCommandList->SetComputeRootDescriptorTable(1, m_d3dIntermediateSrvGPUDescriptorHandle);
+
+		// UAV Descriptor Table 바인딩 (u0: gOutputTexture, u1: gHistoryBufferOut)
+		// 출력 텍스처 UAV가 시작 위치 (u0)
+		// 히스토리 버퍼 UAV는 그 다음 위치 (u1) - 연속된 descriptor여야 함
+		m_pd3dCommandList->SetComputeRootDescriptorTable(2, m_d3dOutputTextureUavGPUDescriptorHandle);
+
+		// Dispatch 실행 (스레드 그룹 개수 계산)
+		UINT nGroupCountX = (UINT)ceil((float)m_nWndClientWidth / 8.0f);
+		UINT nGroupCountY = (UINT)ceil((float)m_nWndClientHeight / 8.0f);
+		m_pd3dCommandList->Dispatch(nGroupCountX, nGroupCountY, 1);
+
+		// ========== 출력 텍스처를 COPY_SOURCE 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dOutputTexture;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 히스토리 버퍼를 COPY_DEST 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dHistoryBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 출력 텍스처를 히스토리 버퍼로 복사 (다음 프레임을 위해) ==========
+		m_pd3dCommandList->CopyResource(m_pd3dHistoryBuffer, m_pd3dOutputTexture);
+
+		// ========== 히스토리 버퍼를 UNORDERED_ACCESS 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_pd3dHistoryBuffer;
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== Swap Chain Back Buffer를 COPY_DEST 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+		// ========== 출력 텍스처를 Swap Chain Back Buffer로 복사 ==========
+		m_pd3dCommandList->CopyResource(m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex], m_pd3dOutputTexture);
+
+		// ========== Swap Chain Back Buffer를 PRESENT 상태로 전환 ==========
+		d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	}
 
 	hResult = m_pd3dCommandList->Close();
 
