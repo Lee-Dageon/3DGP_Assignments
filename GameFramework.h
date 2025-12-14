@@ -32,7 +32,9 @@ public:
 	void CreateDepthStencilView();
 
 	void ChangeSwapChainState();
-
+	void CreateIntermediateRenderTarget();
+	void CreateIntermediateRenderTargetSRV(); // SRV 생성 함수 추가
+		
     void BuildObjects();
     void ReleaseObjects();
 
@@ -83,6 +85,13 @@ private:
 	ID3D12Fence					*m_pd3dFence = NULL;
 	UINT64						m_nFenceValues[m_nSwapChainBuffers];
 	HANDLE						m_hFenceEvent;
+
+	// �߰� ���� Ÿ�� (��� ������)
+	ID3D12Resource				*m_pd3dIntermediateRenderTarget = NULL;
+	D3D12_CPU_DESCRIPTOR_HANDLE	m_d3dIntermediateRtvCPUDescriptorHandle;
+	D3D12_GPU_DESCRIPTOR_HANDLE	m_d3dIntermediateSrvGPUDescriptorHandle;
+	UINT							m_nIntermediateRtvDescriptorIndex = 0;
+	UINT							m_nIntermediateSrvDescriptorIndex = 0;
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;

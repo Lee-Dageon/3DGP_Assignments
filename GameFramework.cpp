@@ -52,9 +52,17 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 	CreateSwapChain();
 	CreateDepthStencilView();
 
+	// 중간 렌더 타겟 생성
+	CreateIntermediateRenderTarget();
+
 	CoInitialize(NULL);
 
-	BuildObjects();
+	// 중간 렌더 타겟 SRV 생성
+	CreateIntermediateRenderTargetSRV();
+
+	BuildObjects(); // m_pDescriptorHeap이 여기에서 생성됨
+
+
 
 	return(true);
 }
@@ -193,7 +201,7 @@ void CGameFramework::CreateRtvAndDsvDescriptorHeaps()
 {
 	D3D12_DESCRIPTOR_HEAP_DESC d3dDescriptorHeapDesc;
 	::ZeroMemory(&d3dDescriptorHeapDesc, sizeof(D3D12_DESCRIPTOR_HEAP_DESC));
-	d3dDescriptorHeapDesc.NumDescriptors = m_nSwapChainBuffers;
+	d3dDescriptorHeapDesc.NumDescriptors = m_nSwapChainBuffers + 1; // +1 for intermediate render target
 	d3dDescriptorHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
 	d3dDescriptorHeapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
 	d3dDescriptorHeapDesc.NodeMask = 0;
@@ -253,6 +261,83 @@ void CGameFramework::CreateDepthStencilView()
 
 	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = m_pd3dDsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 	m_pd3dDevice->CreateDepthStencilView(m_pd3dDepthStencilBuffer, &d3dDepthStencilViewDesc, d3dDsvCPUDescriptorHandle);
+}
+
+void CGameFramework::CreateIntermediateRenderTarget()
+{
+	// 중간 렌더 타겟 텍스처 생성
+	D3D12_CLEAR_VALUE d3dClearValue;
+	d3dClearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dClearValue.Color[0] = 0.0f;
+	d3dClearValue.Color[1] = 0.125f;
+	d3dClearValue.Color[2] = 0.3f;
+	d3dClearValue.Color[3] = 1.0f;
+
+	m_pd3dIntermediateRenderTarget = ::CreateTexture2DResource(
+		m_pd3dDevice,
+		m_pd3dCommandList,
+		m_nWndClientWidth,
+		m_nWndClientHeight,
+		1, // DepthOrArraySize
+		1, // MipLevels
+		DXGI_FORMAT_R8G8B8A8_UNORM,
+		D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
+		D3D12_RESOURCE_STATE_RENDER_TARGET,
+		&d3dClearValue
+	);
+
+	// RTV 생성
+	m_nIntermediateRtvDescriptorIndex = m_nSwapChainBuffers; // Swap Chain 다음 인덱스
+	m_d3dIntermediateRtvCPUDescriptorHandle = m_pd3dRtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+
+	// Swap Chain 버퍼들 다음 인덱스로 이동
+	for (UINT i = 0; i < m_nSwapChainBuffers; i++)
+	{
+		m_d3dIntermediateRtvCPUDescriptorHandle.ptr += gnRtvDescriptorIncrementSize;
+	}
+
+	D3D12_RENDER_TARGET_VIEW_DESC d3dRenderTargetViewDesc;
+	::ZeroMemory(&d3dRenderTargetViewDesc, sizeof(D3D12_RENDER_TARGET_VIEW_DESC));
+	d3dRenderTargetViewDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dRenderTargetViewDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+	d3dRenderTargetViewDesc.Texture2D.MipSlice = 0;
+	d3dRenderTargetViewDesc.Texture2D.PlaneSlice = 0;
+
+	m_pd3dDevice->CreateRenderTargetView(m_pd3dIntermediateRenderTarget, &d3dRenderTargetViewDesc, m_d3dIntermediateRtvCPUDescriptorHandle);
+}
+
+void CGameFramework::CreateIntermediateRenderTargetSRV()
+{
+	// BuildObjects() 이후에 호출되어야 함 (m_pDescriptorHeap이 초기화된 후)
+	if (!m_pd3dDevice || !m_pd3dIntermediateRenderTarget || !CScene::m_pDescriptorHeap)
+	{
+		return; // 안전 체크
+	}
+
+	// SRV 생성
+	D3D12_SHADER_RESOURCE_VIEW_DESC d3dShaderResourceViewDesc;
+	::ZeroMemory(&d3dShaderResourceViewDesc, sizeof(D3D12_SHADER_RESOURCE_VIEW_DESC));
+	d3dShaderResourceViewDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dShaderResourceViewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+	d3dShaderResourceViewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+	d3dShaderResourceViewDesc.Texture2D.MipLevels = 1;
+	d3dShaderResourceViewDesc.Texture2D.MipLevels = 1;
+	d3dShaderResourceViewDesc.Texture2D.MostDetailedMip = 0;
+	d3dShaderResourceViewDesc.Texture2D.PlaneSlice = 0;
+	d3dShaderResourceViewDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+
+	// CScene의 Descriptor Heap에서 다음 사용 가능한 SRV 위치 사용
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dSrvCPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle;
+
+	// SRV 생성
+	m_pd3dDevice->CreateShaderResourceView(m_pd3dIntermediateRenderTarget, &d3dShaderResourceViewDesc, d3dSrvCPUDescriptorHandle);
+
+	// GPU 핸들 저장
+	m_d3dIntermediateSrvGPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle;
+
+	// 다음 SRV 위치로 이동 (다음 텍스처를 위해)
+	CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+	CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
 }
 
 void CGameFramework::ChangeSwapChainState()
@@ -390,6 +475,9 @@ void CGameFramework::OnDestroy()
     if (m_pd3dDevice) m_pd3dDevice->Release();
 	if (m_pdxgiFactory) m_pdxgiFactory->Release();
 
+	// 중간 렌더 타겟 해제
+	if (m_pd3dIntermediateRenderTarget) m_pd3dIntermediateRenderTarget->Release();
+
 #if defined(_DEBUG)
 	IDXGIDebug1	*pdxgiDebug = NULL;
 	DXGIGetDebugInterface1(0, __uuidof(IDXGIDebug1), (void **)&pdxgiDebug);
@@ -526,9 +614,9 @@ void CGameFramework::MoveToNextFrame()
 //#define _WITH_PLAYER_TOP
 
 void CGameFramework::FrameAdvance()
-{    
+{
 	m_GameTimer.Tick(0.0f);
-	
+
 	ProcessInput();
 
 	// Command List Reset
@@ -542,14 +630,16 @@ void CGameFramework::FrameAdvance()
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));
 	d3dResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	d3dResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-	d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+
+	// ========== 중간 렌더 타겟을 RENDER_TARGET 상태로 전환 ==========
+	d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE; // 이전 프레임에서 COPY_SOURCE였을 수 있음
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
 
-	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = m_pd3dRtvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
-	d3dRtvCPUDescriptorHandle.ptr += (m_nSwapChainBufferIndex * gnRtvDescriptorIncrementSize);
+	// ========== 중간 렌더 타겟의 RTV 핸들 가져오기 ==========
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dRtvCPUDescriptorHandle = m_d3dIntermediateRtvCPUDescriptorHandle;
 
 	float pfClearColor[4] = { 0.0f, 0.125f, 0.3f, 1.0f };
 	m_pd3dCommandList->ClearRenderTargetView(d3dRtvCPUDescriptorHandle, pfClearColor/*Colors::Azure*/, 0, NULL);
@@ -573,14 +663,33 @@ void CGameFramework::FrameAdvance()
 		if (m_pScene) m_pScene->Render(m_pd3dCommandList, NULL);
 	}
 
+	// ========== 중간 렌더 타겟을 COPY_SOURCE 상태로 전환 ==========
+	d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
 	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
+	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_SOURCE;
+	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+	// ========== Swap Chain Back Buffer를 COPY_DEST 상태로 전환 ==========
+	d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+	// ========== 중간 렌더 타겟을 Swap Chain Back Buffer로 복사 ==========
+	m_pd3dCommandList->CopyResource(m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex], m_pd3dIntermediateRenderTarget);
+
+	// ========== Swap Chain Back Buffer를 PRESENT 상태로 전환 ==========
+	d3dResourceBarrier.Transition.pResource = m_ppd3dSwapChainBackBuffers[m_nSwapChainBufferIndex];
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
 
 	hResult = m_pd3dCommandList->Close();
-	
-	ID3D12CommandList *ppd3dCommandLists[] = { m_pd3dCommandList };
+
+	ID3D12CommandList* ppd3dCommandLists[] = { m_pd3dCommandList };
 	m_pd3dCommandQueue->ExecuteCommandLists(1, ppd3dCommandLists);
 
 	WaitForGpuComplete();
@@ -600,7 +709,7 @@ void CGameFramework::FrameAdvance()
 #endif
 #endif
 
-//	m_nSwapChainBufferIndex = m_pdxgiSwapChain->GetCurrentBackBufferIndex();
+	//	m_nSwapChainBufferIndex = m_pdxgiSwapChain->GetCurrentBackBufferIndex();
 	MoveToNextFrame();
 
 	m_GameTimer.GetFrameRate(m_pszFrameRate + 12, 37);
