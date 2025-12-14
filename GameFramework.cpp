@@ -62,8 +62,6 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 
 	BuildObjects(); // m_pDescriptorHeap이 여기에서 생성됨
 
-
-
 	return(true);
 }
 
