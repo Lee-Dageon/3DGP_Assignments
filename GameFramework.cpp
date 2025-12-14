@@ -71,6 +71,12 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 	// Compute Pipeline State 생성
 	CreateComputePipelineState();
 
+	// 모션 블러 상수 버퍼 생성
+	CreateMotionBlurConstantBuffer();
+
+	// 출력 텍스처 생성 UAV
+	CreateOutputTexture();
+
 	return(true);
 }
 
@@ -561,6 +567,85 @@ void CGameFramework::CreateComputePipelineState()
 	}
 }
 
+void CGameFramework::CreateMotionBlurConstantBuffer()
+{
+	if (!m_pd3dDevice)
+	{
+		return; // 안전 체크
+	}
+
+	// 상수 버퍼 크기 (256바이트 정렬)
+	UINT ncbElementBytes = ((sizeof(MotionBlurConstantBuffer) + 255) & ~255);
+
+	// 상수 버퍼 생성 (UPLOAD 힙)
+	m_pd3dcbMotionBlur = ::CreateBufferResource(
+		m_pd3dDevice,
+		m_pd3dCommandList,
+		NULL,
+		ncbElementBytes,
+		D3D12_HEAP_TYPE_UPLOAD,
+		D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER,
+		NULL
+	);
+
+	// Map해서 CPU에서 직접 쓰기 가능하게
+	m_pd3dcbMotionBlur->Map(0, NULL, (void**)&m_pcbMappedMotionBlur);
+
+	// 초기값 설정
+	if (m_pcbMappedMotionBlur)
+	{
+		MotionBlurConstantBuffer* pMotionBlurCB = (MotionBlurConstantBuffer*)m_pcbMappedMotionBlur;
+		pMotionBlurCB->gScreenSize[0] = m_nWndClientWidth;
+		pMotionBlurCB->gScreenSize[1] = m_nWndClientHeight;
+		pMotionBlurCB->gBlendFactor = 0.7f;  // 기본값: 70% 현재 프레임, 30% 이전 프레임
+		pMotionBlurCB->gTime = 0.0f;
+	}
+}
+
+void CGameFramework::CreateOutputTexture()
+{
+	// BuildObjects() 이후에 호출되어야 함 (m_pDescriptorHeap이 초기화된 후)
+	if (!m_pd3dDevice || !CScene::m_pDescriptorHeap)
+	{
+		return; // 안전 체크
+	}
+
+	// 출력 텍스처 생성 (UAV 필요)
+	D3D12_CLEAR_VALUE d3dClearValue;
+	d3dClearValue.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dClearValue.Color[0] = 0.0f;
+	d3dClearValue.Color[1] = 0.125f;
+	d3dClearValue.Color[2] = 0.3f;
+	d3dClearValue.Color[3] = 1.0f;
+
+	m_pd3dOutputTexture = ::CreateTexture2DResource(
+		m_pd3dDevice,
+		m_pd3dCommandList,
+		m_nWndClientWidth,
+		m_nWndClientHeight,
+		1, // DepthOrArraySize
+		1, // MipLevels
+		DXGI_FORMAT_R8G8B8A8_UNORM,
+		D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS,  // UAV 필요
+		D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+		&d3dClearValue
+	);
+
+	// UAV 생성 (쓰기용)
+	D3D12_UNORDERED_ACCESS_VIEW_DESC d3dUavDesc;
+	::ZeroMemory(&d3dUavDesc, sizeof(D3D12_UNORDERED_ACCESS_VIEW_DESC));
+	d3dUavDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	d3dUavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+	d3dUavDesc.Texture2D.MipSlice = 0;
+	d3dUavDesc.Texture2D.PlaneSlice = 0;
+
+	D3D12_CPU_DESCRIPTOR_HANDLE d3dUavCPUHandle = CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle;
+	m_pd3dDevice->CreateUnorderedAccessView(m_pd3dOutputTexture, NULL, &d3dUavDesc, d3dUavCPUHandle);
+	m_d3dOutputTextureUavGPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle;
+	CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+	CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += ::gnCbvSrvDescriptorIncrementSize;
+}
+
 void CGameFramework::ChangeSwapChainState()
 {
 	WaitForGpuComplete();
@@ -708,6 +793,13 @@ void CGameFramework::OnDestroy()
 	// Compute Pipeline State 해제
 	if (m_pd3dComputePipelineState) m_pd3dComputePipelineState->Release();
 	if (m_pd3dComputeShaderBlob) m_pd3dComputeShaderBlob->Release();
+
+	// 모션 블러 상수 버퍼 해제
+	if (m_pd3dcbMotionBlur)
+	{
+		if (m_pcbMappedMotionBlur) m_pd3dcbMotionBlur->Unmap(0, NULL);
+		m_pd3dcbMotionBlur->Release();
+	}
 
 #if defined(_DEBUG)
 	IDXGIDebug1	*pdxgiDebug = NULL;

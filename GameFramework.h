@@ -37,6 +37,17 @@ public:
 	void CreateHistoryBuffer();  // 히스토리 버퍼 생성 함수
 	void CreateComputeRootSignature();  // Compute Root Signature 생성 함수
 	void CreateComputePipelineState();  // Compute Pipeline State 생성 함수 추가
+	void CreateMotionBlurConstantBuffer();  // 상수 버퍼 생성 함수 추가
+	
+	// 모션 블러 상수 버퍼 구조체
+	struct MotionBlurConstantBuffer
+	{
+		UINT gScreenSize[2];      // 화면 해상도 (width, height)
+		float gBlendFactor;       // 현재 프레임 가중치 (0.0 ~ 1.0)
+		float gTime;              // 시간
+	};
+	
+	void CreateOutputTexture();  // 출력 텍스처 생성 함수 추가
 
     void BuildObjects();
     void ReleaseObjects();
@@ -107,6 +118,14 @@ private:
 	// Compute Pipeline State (계산 셰이더용)
 	ID3D12PipelineState* m_pd3dComputePipelineState = NULL;
 	ID3DBlob* m_pd3dComputeShaderBlob = NULL;
+
+	// 모션 블러 상수 버퍼
+	ID3D12Resource* m_pd3dcbMotionBlur = NULL;
+	void* m_pcbMappedMotionBlur = NULL;
+
+	// 출력 텍스처 (블렌딩된 결과 저장용)
+	ID3D12Resource* m_pd3dOutputTexture = NULL;
+	D3D12_GPU_DESCRIPTOR_HANDLE m_d3dOutputTextureUavGPUDescriptorHandle;
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;
