@@ -126,6 +126,15 @@ private:
 	ID3D12Resource* m_pd3dOutputTexture = NULL;
 	D3D12_GPU_DESCRIPTOR_HANDLE m_d3dOutputTextureUavGPUDescriptorHandle;
 
+	// Shadow Map 관련 변수
+	static const UINT m_nShadowMapWidth = 1024;
+	static const UINT m_nShadowMapHeight = 1024;
+	ID3D12Resource* m_pd3dShadowMap = NULL;
+	D3D12_CPU_DESCRIPTOR_HANDLE m_d3dShadowMapDsvCPUDescriptorHandle;
+	D3D12_GPU_DESCRIPTOR_HANDLE m_d3dShadowMapSrvGPUDescriptorHandle;
+	UINT m_nShadowMapDsvDescriptorIndex = 0;
+	UINT m_nShadowMapSrvDescriptorIndex = 0;
+
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;
 #endif

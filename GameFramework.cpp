@@ -994,7 +994,7 @@ void CGameFramework::FrameAdvance()
 
 	// ========== 중간 렌더 타겟을 RENDER_TARGET 상태로 전환 ==========
 	d3dResourceBarrier.Transition.pResource = m_pd3dIntermediateRenderTarget;
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE; // 이전 프레임에서 COPY_SOURCE였을 수 있음
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE; // 이전 프레임에서 COPY_SOURCE
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
