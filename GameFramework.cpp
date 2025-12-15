@@ -554,6 +554,16 @@ void CGameFramework::RenderShadowMap()
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+	// 디버깅
+	//static int nDebugCount = 0;
+	//nDebugCount++;
+	//if (nDebugCount == 1)
+	//{
+	//	char szMsg[256];
+	//	sprintf_s(szMsg, "Shadow Map rendered successfully! Size: %dx%d\n", m_nShadowMapWidth, m_nShadowMapHeight);
+	//	OutputDebugStringA(szMsg);
+	//}
 }
 
 void CGameFramework::CreateIntermediateRenderTarget()
@@ -1276,6 +1286,9 @@ void CGameFramework::FrameAdvance()
 
 	// Shadow Map 렌더링 (Light의 관점에서)
 	RenderShadowMap();
+
+	// Shadow Map SRV 바인딩 (메인 렌더링용, Root Parameter [17])
+	m_pd3dCommandList->SetGraphicsRootDescriptorTable(17, m_d3dShadowMapSrvGPUDescriptorHandle);
 
 	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));

@@ -64,7 +64,7 @@ public:
 
 	//  Getter for ShadowMapShader
 	CShadowMapShader* GetShadowMapShader() { return m_pShadowMapShader; }
-	
+
 	void CreateOutputTexture();  // 출력 텍스처 생성 함수 추가
 
     void BuildObjects();

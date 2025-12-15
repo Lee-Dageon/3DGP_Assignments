@@ -39,6 +39,16 @@ cbuffer cbTessellationInfo : register(b5)
     float gfTessellationDistance : packoffset(c1.z); // 거리 기준
 };
 
+// Shadow Map 상수 버퍼 (Light의 View/Projection 행렬)
+cbuffer cbShadowMapInfo : register(b6)
+{
+    matrix gmtxLightView : packoffset(c0);
+    matrix gmtxLightProjection : packoffset(c4);
+    matrix gmtxLightViewProjection : packoffset(c8);
+    float3 gvLightDirection : packoffset(c12);
+    float gfShadowMapSize : packoffset(c12.w); // Shadow Map 크기 (1024)
+};
+
 #include "Light.hlsl"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -60,8 +70,12 @@ Texture2D gtxtMetallicTexture : register(t9);
 Texture2D gtxtEmissionTexture : register(t10);
 Texture2D gtxtDetailAlbedoTexture : register(t11);
 Texture2D gtxtDetailNormalTexture : register(t12);
+// Shadow Map 텍스처
+Texture2D gtxtShadowMap : register(t13);
 
 SamplerState gssWrap : register(s0);
+// Shadow Map 비교용 Sampler (깊이 비교용)
+SamplerComparisonState gssShadowMap : register(s2);
 
 struct VS_STANDARD_INPUT
 {
