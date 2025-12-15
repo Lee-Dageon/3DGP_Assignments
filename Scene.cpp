@@ -1724,6 +1724,28 @@ void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList, CShadow
 			RenderGameObjectShadowMap(pd3dCommandList, m_pPlayer->m_pChild,pShadowMapShader, nDummy);
 		}
 	}
+
+	// Terrain 렌더링 (Shadow Map에 추가)
+	if (m_pTerrain)
+	{
+		// Terrain의 월드 행렬 업데이트
+		XMMATRIX mtxTerrainWorld = XMMatrixIdentity();
+		XMFLOAT4X4 xmf4x4TerrainWorld;
+		XMStoreFloat4x4(&xmf4x4TerrainWorld, XMMatrixTranspose(mtxTerrainWorld));
+		m_pTerrain->UpdateShaderVariable(pd3dCommandList, &xmf4x4TerrainWorld);
+
+		// Terrain의 메시 직접 렌더링
+		if (m_pTerrain->m_ppMeshes)
+		{
+			for (int j = 0; j < m_pTerrain->m_nMeshes; j++)
+			{
+				if (m_pTerrain->m_ppMeshes[j])
+				{
+					m_pTerrain->m_ppMeshes[j]->Render(pd3dCommandList, 0);
+				}
+			}
+		}
+	}
 }
 
 // 헬퍼 함수 수정 (1693줄부터)

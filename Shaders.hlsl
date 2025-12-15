@@ -94,6 +94,7 @@ struct VS_STANDARD_OUTPUT
 	float3 tangentW : TANGENT;
 	float3 bitangentW : BITANGENT;
 	float2 uv : TEXCOORD;
+    float4 positionLightSpace : TEXCOORD1; // Shadow Map 좌표 계산용
 };
 
 VS_STANDARD_OUTPUT VSStandard(VS_STANDARD_INPUT input)
@@ -106,6 +107,9 @@ VS_STANDARD_OUTPUT VSStandard(VS_STANDARD_INPUT input)
 	output.bitangentW = (float3)mul(float4(input.bitangent, 1.0f), gmtxGameObject);
 	output.position = mul(mul(float4(output.positionW, 1.0f), gmtxView), gmtxProjection);
 	output.uv = input.uv;
+    
+    // Light Space Position 계산 (Shadow Map 좌표)
+    output.positionLightSpace = mul(float4(output.positionW, 1.0f), gmtxLightViewProjection);
 
 	return(output);
 }
@@ -126,15 +130,46 @@ float4 PSStandard(VS_STANDARD_OUTPUT input) : SV_TARGET
 
 	float4 cIllumination = float4(1.0f, 1.0f, 1.0f, 1.0f);
 	float4 cColor = cAlbedoColor + cSpecularColor + cEmissionColor;
+	
+// Shadow Map 좌표 변환 및 비교
+    float shadow = 1.0f; // 기본값: 그림자 없음
+	
+	// w 값이 0 이하이면 뒤에 있는 것이므로 그림자 없음
+    if (input.positionLightSpace.w > 0.0f)
+    {
+        float3 projCoords = input.positionLightSpace.xyz / input.positionLightSpace.w;
+		
+		// NDC 좌표를 [0, 1] 범위로 변환
+        projCoords.xy = projCoords.xy * 0.5f + 0.5f; // [-1, 1] -> [0, 1]
+        projCoords.y = 1.0f - projCoords.y; // Y축 뒤집기
+		
+		// 범위 체크 (0.0 ~ 1.0 범위 내에 있는지 확인, 경계값 제외)
+        if (projCoords.x > 0.0f && projCoords.x < 1.0f &&
+		    projCoords.y > 0.0f && projCoords.y < 1.0f &&
+		    projCoords.z > 0.0f && projCoords.z < 1.0f)
+        {
+            float currentDepth = projCoords.z;
+            float bias = 0.005f;
+            shadow = gtxtShadowMap.SampleCmpLevelZero(gssShadowMap, projCoords.xy, currentDepth - bias);
+        }
+		// 범위 밖이면 shadow = 1.0f 유지 (그림자 없음)
+    }
+	
+	// 그림자 적용
+	float shadowFactor = lerp(0.3f, 1.0f, shadow);
+	
 	if (gnTexturesMask & MATERIAL_NORMAL_MAP)
 	{
 		float3 normalW = input.normalW;
 		float3x3 TBN = float3x3(normalize(input.tangentW), normalize(input.bitangentW), normalize(input.normalW));
-		float3 vNormal = normalize(cNormalColor.rgb * 2.0f - 1.0f); //[0, 1]  [-1, 1]
+		float3 vNormal = normalize(cNormalColor.rgb * 2.0f - 1.0f);
 		normalW = normalize(mul(vNormal, TBN));
 		cIllumination = Lighting(input.positionW, normalW);
 		cColor = lerp(cColor, cIllumination, 0.5f);
 	}
+	
+	// 그림자 적용
+	cColor *= shadowFactor;
 
 	return(cColor);
 }
