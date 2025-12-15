@@ -77,6 +77,12 @@ bool CGameFramework::OnCreate(HINSTANCE hInstance, HWND hMainWnd)
 	// 모션 블러 상수 버퍼 생성
 	CreateMotionBlurConstantBuffer();
 
+	// Shadow Map 생성
+	CreateShadowMap();
+
+	// Shadow Map 상수 버퍼 생성
+	CreateShadowMapConstantBuffer();
+
 	return(true);
 }
 
@@ -220,7 +226,7 @@ void CGameFramework::CreateRtvAndDsvDescriptorHeaps()
 	d3dDescriptorHeapDesc.NodeMask = 0;
 	HRESULT hResult = m_pd3dDevice->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void **)&m_pd3dRtvDescriptorHeap);
 
-	d3dDescriptorHeapDesc.NumDescriptors = 1;
+	d3dDescriptorHeapDesc.NumDescriptors = 1 + 1; // 1 for depth stencil + 1 for shadow map
 	d3dDescriptorHeapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_DSV;
 	hResult = m_pd3dDevice->CreateDescriptorHeap(&d3dDescriptorHeapDesc, __uuidof(ID3D12DescriptorHeap), (void **)&m_pd3dDsvDescriptorHeap);
 }
@@ -274,6 +280,199 @@ void CGameFramework::CreateDepthStencilView()
 
 	D3D12_CPU_DESCRIPTOR_HANDLE d3dDsvCPUDescriptorHandle = m_pd3dDsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
 	m_pd3dDevice->CreateDepthStencilView(m_pd3dDepthStencilBuffer, &d3dDepthStencilViewDesc, d3dDsvCPUDescriptorHandle);
+}
+
+void CGameFramework::CreateShadowMap()
+{
+	// Shadow Map 텍스처 리소스 생성
+	D3D12_RESOURCE_DESC d3dResourceDesc;
+	::ZeroMemory(&d3dResourceDesc, sizeof(D3D12_RESOURCE_DESC));
+	d3dResourceDesc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+	d3dResourceDesc.Alignment = 0;
+	d3dResourceDesc.Width = m_nShadowMapWidth;
+	d3dResourceDesc.Height = m_nShadowMapHeight;
+	d3dResourceDesc.DepthOrArraySize = 1;
+	d3dResourceDesc.MipLevels = 1;
+	d3dResourceDesc.Format = DXGI_FORMAT_R32_TYPELESS;  // DSV와 SRV 모두 사용 가능
+	d3dResourceDesc.SampleDesc.Count = 1;
+	d3dResourceDesc.SampleDesc.Quality = 0;
+	d3dResourceDesc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+	d3dResourceDesc.Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL;
+
+	D3D12_HEAP_PROPERTIES d3dHeapProperties;
+	::ZeroMemory(&d3dHeapProperties, sizeof(D3D12_HEAP_PROPERTIES));
+	d3dHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
+	d3dHeapProperties.CPUPageProperty = D3D12_CPU_PAGE_PROPERTY_UNKNOWN;
+	d3dHeapProperties.MemoryPoolPreference = D3D12_MEMORY_POOL_UNKNOWN;
+	d3dHeapProperties.CreationNodeMask = 1;
+	d3dHeapProperties.VisibleNodeMask = 1;
+
+	D3D12_CLEAR_VALUE d3dClearValue;
+	d3dClearValue.Format = DXGI_FORMAT_D32_FLOAT;
+	d3dClearValue.DepthStencil.Depth = 1.0f;
+	d3dClearValue.DepthStencil.Stencil = 0;
+
+	HRESULT hResult = m_pd3dDevice->CreateCommittedResource(
+		&d3dHeapProperties,
+		D3D12_HEAP_FLAG_NONE,
+		&d3dResourceDesc,
+		D3D12_RESOURCE_STATE_DEPTH_WRITE,
+		&d3dClearValue,
+		__uuidof(ID3D12Resource),
+		(void**)&m_pd3dShadowMap
+	);
+
+	// DSV(Depth Stencil View) 생성
+	// DSV Descriptor Heap에 추가 (기존 DSV 다음 인덱스 사용)
+	m_nShadowMapDsvDescriptorIndex = 1;  // 기존 Depth Stencil Buffer 다음
+	m_d3dShadowMapDsvCPUDescriptorHandle = m_pd3dDsvDescriptorHeap->GetCPUDescriptorHandleForHeapStart();
+	m_d3dShadowMapDsvCPUDescriptorHandle.ptr += gnDsvDescriptorIncrementSize * m_nShadowMapDsvDescriptorIndex;
+
+	D3D12_DEPTH_STENCIL_VIEW_DESC d3dDepthStencilViewDesc;
+	::ZeroMemory(&d3dDepthStencilViewDesc, sizeof(D3D12_DEPTH_STENCIL_VIEW_DESC));
+	d3dDepthStencilViewDesc.Format = DXGI_FORMAT_D32_FLOAT;  // DSV는 D32_FLOAT로 읽음
+	d3dDepthStencilViewDesc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+	d3dDepthStencilViewDesc.Flags = D3D12_DSV_FLAG_NONE;
+
+	m_pd3dDevice->CreateDepthStencilView(
+		m_pd3dShadowMap,
+		&d3dDepthStencilViewDesc,
+		m_d3dShadowMapDsvCPUDescriptorHandle
+	);
+
+	// SRV(Shader Resource View) 생성 (나중에 셰이더에서 Shadow Map 읽기 위해)
+	// CScene의 Descriptor Heap 사용
+	if (CScene::m_pDescriptorHeap)
+	{
+		D3D12_SHADER_RESOURCE_VIEW_DESC d3dShaderResourceViewDesc;
+		::ZeroMemory(&d3dShaderResourceViewDesc, sizeof(D3D12_SHADER_RESOURCE_VIEW_DESC));
+		d3dShaderResourceViewDesc.Format = DXGI_FORMAT_R32_FLOAT;  // SRV는 R32_FLOAT로 읽음
+		d3dShaderResourceViewDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+		d3dShaderResourceViewDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+		d3dShaderResourceViewDesc.Texture2D.MipLevels = 1;
+		d3dShaderResourceViewDesc.Texture2D.MostDetailedMip = 0;
+		d3dShaderResourceViewDesc.Texture2D.PlaneSlice = 0;
+		d3dShaderResourceViewDesc.Texture2D.ResourceMinLODClamp = 0.0f;
+
+		D3D12_CPU_DESCRIPTOR_HANDLE d3dSrvCPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle;
+		m_pd3dDevice->CreateShaderResourceView(
+			m_pd3dShadowMap,
+			&d3dShaderResourceViewDesc,
+			d3dSrvCPUDescriptorHandle
+		);
+
+		// GPU 핸들 저장
+		m_d3dShadowMapSrvGPUDescriptorHandle = CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle;
+
+		// 다음 SRV 위치로 이동
+		CScene::m_pDescriptorHeap->m_d3dSrvCPUDescriptorNextHandle.ptr += gnCbvSrvDescriptorIncrementSize;
+		CScene::m_pDescriptorHeap->m_d3dSrvGPUDescriptorNextHandle.ptr += gnCbvSrvDescriptorIncrementSize;
+	}
+}
+
+void CGameFramework::CreateShadowMapConstantBuffer()
+{
+	// Shadow Map 상수 버퍼 생성
+	UINT ncbElementBytes = ((sizeof(ShadowMapConstantBuffer) + 255) & ~255); // 256바이트 정렬
+	m_pd3dcbShadowMap = ::CreateBufferResource(
+		m_pd3dDevice,
+		m_pd3dCommandList,
+		NULL,
+		ncbElementBytes,
+		D3D12_HEAP_TYPE_UPLOAD,
+		D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER,
+		NULL
+	);
+
+	m_pd3dcbShadowMap->Map(0, NULL, (void**)&m_pcbMappedShadowMap);
+}
+
+// GameFramework.cpp의 UpdateShadowMapMatrices() 함수 수정
+
+void CGameFramework::UpdateShadowMapMatrices()
+{
+	if (!m_pScene || !m_pcbMappedShadowMap)
+		return;
+
+	// Directional Light 직접 접근 (Light[2])
+	LIGHT* pDirectionalLight = m_pScene->GetDirectionalLight();
+
+	//디버깅
+	//// Light 정보 출력 (첫 프레임에만)
+	//static bool bFirstTime = true;
+	//if (bFirstTime)
+	//{
+	//	bFirstTime = false;
+	//	char szMsg[256];
+	//	sprintf_s(szMsg, "Directional Light Direction: (%.2f, %.2f, %.2f)\n",
+	//		pDirectionalLight->m_xmf3Direction.x,
+	//		pDirectionalLight->m_xmf3Direction.y,
+	//		pDirectionalLight->m_xmf3Direction.z);
+	//	OutputDebugStringA(szMsg);
+	//}
+
+	if (!pDirectionalLight->m_bEnable)
+		return;
+
+	// Light 방향 저장
+	XMFLOAT3 lightDirection = pDirectionalLight->m_xmf3Direction;
+	XMVECTOR vLightDirection = XMLoadFloat3(&lightDirection);
+	vLightDirection = XMVector3Normalize(vLightDirection);
+	XMStoreFloat3(&m_pcbMappedShadowMap->m_xmf3LightDirection, vLightDirection);
+
+	// Light의 Up 벡터 (일반적으로 Y축 위쪽)
+	XMFLOAT3 lightUp = XMFLOAT3(0.0f, 1.0f, 0.0f);
+	XMVECTOR vUp = XMLoadFloat3(&lightUp);
+
+	// Light 방향이 Y축과 거의 평행하면 다른 Up 벡터 사용
+	if (abs(XMVectorGetX(XMVector3Dot(vLightDirection, vUp))) > 0.9f)
+	{
+		lightUp = XMFLOAT3(0.0f, 0.0f, 1.0f);  // Z축 사용
+		vUp = XMLoadFloat3(&lightUp);
+	}
+
+	// 장면의 고정된 중심점 (Terrain 중심 기준)
+	// Terrain 크기: 257x257, Scale: 18.0f -> 대략 2300x2300 크기
+	// 중심을 원점 근처로 설정
+	XMFLOAT3 sceneCenter = XMFLOAT3(0.0f, 50.0f, 0.0f);  // Y는 적당한 높이
+	XMVECTOR vSceneCenter = XMLoadFloat3(&sceneCenter);
+
+	// Light가 비추는 타겟 (장면 중심)
+	XMFLOAT3 lightTarget = sceneCenter;
+
+	// Light의 위치 (타겟에서 Light 방향 반대쪽으로 충분히 멀리)
+	// Directional light는 평행한 빛이므로 위치는 중요하지 않지만, 
+	// 뷰 행렬을 만들기 위해 충분히 멀리 떨어진 위치 설정
+	XMVECTOR vLightPosition = vSceneCenter - vLightDirection * 500.0f;
+	XMFLOAT3 lightPosition;
+	XMStoreFloat3(&lightPosition, vLightPosition);
+
+	// Light의 관점에서 뷰 행렬 생성
+	XMMATRIX lightView = XMMatrixLookAtLH(
+		XMLoadFloat3(&lightPosition),
+		XMLoadFloat3(&lightTarget),
+		vUp
+	);
+	XMStoreFloat4x4(&m_pcbMappedShadowMap->m_xmf4x4LightView, lightView);
+
+	// Light의 관점에서 Orthographic 프로젝션 행렬 생성
+	// Shadow Map이 커버할 고정된 영역 크기 (월드 공간 단위)
+	// Terrain 크기를 고려하여 충분히 큰 영역 설정
+	float shadowMapSize = 2500.0f;  // 너비와 높이 (장면 전체를 커버)
+	float shadowMapNear = 0.1f;
+	float shadowMapFar = 1000.0f;
+
+	XMMATRIX lightProjection = XMMatrixOrthographicLH(
+		shadowMapSize,  // Width
+		shadowMapSize,  // Height
+		shadowMapNear,  // Near
+		shadowMapFar    // Far
+	);
+	XMStoreFloat4x4(&m_pcbMappedShadowMap->m_xmf4x4LightProjection, lightProjection);
+
+	// Light의 뷰*프로젝션 행렬 계산
+	XMMATRIX lightViewProjection = lightView * lightProjection;
+	XMStoreFloat4x4(&m_pcbMappedShadowMap->m_xmf4x4LightViewProjection, lightViewProjection);
 }
 
 void CGameFramework::CreateIntermediateRenderTarget()
@@ -986,6 +1185,9 @@ void CGameFramework::FrameAdvance()
 
 	// AnimateObjects 호출
 	AnimateObjects();
+
+	// Shadow Map 행렬 업데이트
+	UpdateShadowMapMatrices();
 
 	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));

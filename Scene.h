@@ -98,6 +98,13 @@ public:
 	void AnimateObjects(float fTimeElapsed, ID3D12GraphicsCommandList* pd3dCommandList = NULL);
     void Render(ID3D12GraphicsCommandList *pd3dCommandList, CCamera *pCamera=NULL);
 
+	// Light 접근을 위한 getter
+	LIGHT* GetLights() { return m_pLights; }
+	int GetLightCount() { return m_nLights; }
+	LIGHT* GetDirectionalLight() 
+	{ return (m_nLights > 2 && m_pLights[2].m_nType == 
+		DIRECTIONAL_LIGHT) ? &m_pLights[2] : NULL; }
+
 	void ReleaseUploadBuffers();
 	
 	/////// 제거 예정 /////////////////

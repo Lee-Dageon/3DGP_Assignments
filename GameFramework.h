@@ -45,6 +45,20 @@ public:
 		UINT gScreenSize[2];      // 화면 해상도 (width, height)
 		float gBlendFactor;       // 현재 프레임 가중치 (0.0 ~ 1.0)
 	};
+
+	void CreateShadowMap();  // Shadow Map 생성 함수
+	void CreateShadowMapConstantBuffer();  // Shadow Map 상수 버퍼 생성
+	void UpdateShadowMapMatrices();        // Light의 관점 행렬 계산 및 업데이트
+
+	// Shadow Map 상수 버퍼 구조체
+	struct ShadowMapConstantBuffer
+	{
+		XMFLOAT4X4 m_xmf4x4LightView;        // Light의 관점에서 뷰 행렬
+		XMFLOAT4X4 m_xmf4x4LightProjection;  // Light의 관점에서 프로젝션 행렬
+		XMFLOAT4X4 m_xmf4x4LightViewProjection;  // Light의 뷰*프로젝션 행렬
+		XMFLOAT3 m_xmf3LightDirection;       // Light 방향
+		float m_fPadding;
+	};
 	
 	void CreateOutputTexture();  // 출력 텍스처 생성 함수 추가
 
@@ -134,6 +148,10 @@ private:
 	D3D12_GPU_DESCRIPTOR_HANDLE m_d3dShadowMapSrvGPUDescriptorHandle;
 	UINT m_nShadowMapDsvDescriptorIndex = 0;
 	UINT m_nShadowMapSrvDescriptorIndex = 0;
+
+	// Shadow Map 상수 버퍼
+	ID3D12Resource* m_pd3dcbShadowMap = NULL;
+	ShadowMapConstantBuffer* m_pcbMappedShadowMap = NULL;
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;
