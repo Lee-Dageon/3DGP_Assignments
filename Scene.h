@@ -121,7 +121,11 @@ public:
 	void UpdateSparkleSystem(int nIndex, float fTimeElapsed);
 	void RemoveSparkleSystem(int nIndex);
 	void UpdateSparkleSystemBuffer(ID3D12GraphicsCommandList* pd3dCommandList, int nIndex);
-
+	
+	// AABB ¹Ú½º ·»´õ¸µ
+	void RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera);
+	// Shadow Map Àü¿ë ·»´õ¸µ
+	void RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList);  
 
 	CPlayer* m_pPlayer = NULL;
 
@@ -275,9 +279,4 @@ private:
 
 	ID3D12Resource* m_pd3dcbTessellation = NULL;
 	TessellationConstantBuffer* m_pcbMappedTessellation = NULL;
-
-
-// AABB µð¹ö±ë function
-public:
-	void RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera);
 };

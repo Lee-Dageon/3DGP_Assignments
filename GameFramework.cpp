@@ -542,7 +542,11 @@ void CGameFramework::RenderShadowMap()
 	m_pShadowMapShader->Render(m_pd3dCommandList, NULL);
 
 	// 장면 렌더링 (Terrain, Objects 등)
-	// TODO: Shadow Map에 렌더링할 오브젝트들 렌더링
+	// Scene의 Shadow Map 렌더링 함수 호출
+	if (m_pScene)
+	{
+		m_pScene->RenderShadowMap(m_pd3dCommandList);
+	}
 
 	// Shadow Map을 PIXEL_SHADER_RESOURCE 상태로 전환 (나중에 메인 렌더링에서 사용)
 	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_DEPTH_WRITE;

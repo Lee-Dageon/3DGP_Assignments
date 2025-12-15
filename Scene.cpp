@@ -1587,6 +1587,70 @@ void CScene::AnimateObjects(float fTimeElapsed, ID3D12GraphicsCommandList* pd3dC
 	// ==========================================
 }
 
+void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList)
+{
+	// Terrain 렌더링
+	//if (m_pTerrain)
+	//{
+	//	XMFLOAT4X4 xmf4x4TerrainWorld = Matrix4x4::Identity();
+	//	pd3dCommandList->SetGraphicsRoot32BitConstants(1, 16, &xmf4x4TerrainWorld, 0);
+
+	//	// Terrain의 메시 직접 렌더링
+	//	// Terrain은 CHeightMapTerrain이므로 메시 접근 방법을 확인해야 해
+	//	// 일단은 Terrain은 복잡하므로 나중에 처리하고, Objects와 Player부터
+	//}
+
+	// 3D Objects 렌더링 (헬리콥터 등)
+	if (m_ppShaders && m_ppShaders[0])
+	{
+		CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
+		if (pObjectsShader)
+		{
+			int nObjects = pObjectsShader->GetNumberOfObjects();
+			for (int i = 0; i < nObjects; i++)
+			{
+				CGameObject* pObject = pObjectsShader->GetObject(i);
+				if (pObject)
+				{
+					// 오브젝트의 월드 행렬 업데이트
+					pObject->UpdateShaderVariable(pd3dCommandList, &pObject->m_xmf4x4World);
+
+					// 오브젝트의 메시 직접 렌더링 (Shadow Map 셰이더 사용)
+					if (pObject->m_ppMeshes)
+					{
+						for (int j = 0; j < pObject->m_nMeshes; j++)
+						{
+							if (pObject->m_ppMeshes[j])
+							{
+								pObject->m_ppMeshes[j]->Render(pd3dCommandList, 0);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Player 렌더링
+	if (m_pPlayer)
+	{
+		// Player의 월드 행렬 업데이트
+		m_pPlayer->UpdateShaderVariable(pd3dCommandList, &m_pPlayer->m_xmf4x4World);
+
+		// Player의 메시 직접 렌더링
+		if (m_pPlayer->m_ppMeshes)
+		{
+			for (int j = 0; j < m_pPlayer->m_nMeshes; j++)
+			{
+				if (m_pPlayer->m_ppMeshes[j])
+				{
+					m_pPlayer->m_ppMeshes[j]->Render(pd3dCommandList, 0);
+				}
+			}
+		}
+	}
+}
+
 void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
 {
 	if (m_pGameFramework->GetGameState() == GameState::MainMenu)
