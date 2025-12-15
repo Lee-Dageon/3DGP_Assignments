@@ -6,6 +6,7 @@
 #include "Timer.h"
 #include "Player.h"
 #include "Scene.h"
+#include "ShadowMapShader.h"
 
 enum class GameState
 {
@@ -49,7 +50,8 @@ public:
 	void CreateShadowMap();  // Shadow Map 생성 함수
 	void CreateShadowMapConstantBuffer();  // Shadow Map 상수 버퍼 생성
 	void UpdateShadowMapMatrices();        // Light의 관점 행렬 계산 및 업데이트
-
+	
+	void RenderShadowMap();  // Shadow Map 렌더링 패스
 	// Shadow Map 상수 버퍼 구조체
 	struct ShadowMapConstantBuffer
 	{
@@ -81,6 +83,9 @@ public:
 	void OnProcessingMouseMessage(HWND hWnd, UINT nMessageID, WPARAM wParam, LPARAM lParam);
 	void OnProcessingKeyboardMessage(HWND hWnd, UINT nMessageID, WPARAM wParam, LPARAM lParam);
 	LRESULT CALLBACK OnProcessingWindowMessage(HWND hWnd, UINT nMessageID, WPARAM wParam, LPARAM lParam);
+
+protected:
+	CShadowMapShader* m_pShadowMapShader = NULL;
 
 private:
 	HINSTANCE					m_hInstance;

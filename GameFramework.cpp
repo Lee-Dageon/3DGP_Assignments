@@ -391,6 +391,7 @@ void CGameFramework::CreateShadowMapConstantBuffer()
 
 void CGameFramework::UpdateShadowMapMatrices()
 {
+
 	if (!m_pScene || !m_pcbMappedShadowMap)
 		return;
 
@@ -473,6 +474,80 @@ void CGameFramework::UpdateShadowMapMatrices()
 	// Light의 뷰*프로젝션 행렬 계산
 	XMMATRIX lightViewProjection = lightView * lightProjection;
 	XMStoreFloat4x4(&m_pcbMappedShadowMap->m_xmf4x4LightViewProjection, lightViewProjection);
+}
+
+void CGameFramework::RenderShadowMap()
+{
+	if (!m_pd3dShadowMap || !m_pScene || !m_pcbMappedShadowMap || !m_pShadowMapShader)
+		return;
+
+	// Shadow Map을 DEPTH_WRITE 상태로 전환
+	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
+	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));
+	d3dResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+	d3dResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+	d3dResourceBarrier.Transition.pResource = m_pd3dShadowMap;
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;  // 이전 상태
+	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+	// Shadow Map Viewport 설정
+	D3D12_VIEWPORT d3dViewport;
+	d3dViewport.TopLeftX = 0.0f;
+	d3dViewport.TopLeftY = 0.0f;
+	d3dViewport.Width = (float)m_nShadowMapWidth;
+	d3dViewport.Height = (float)m_nShadowMapHeight;
+	d3dViewport.MinDepth = 0.0f;
+	d3dViewport.MaxDepth = 1.0f;
+	m_pd3dCommandList->RSSetViewports(1, &d3dViewport);
+
+	// Shadow Map Scissor Rect 설정
+	D3D12_RECT d3dScissorRect;
+	d3dScissorRect.left = 0;
+	d3dScissorRect.top = 0;
+	d3dScissorRect.right = m_nShadowMapWidth;
+	d3dScissorRect.bottom = m_nShadowMapHeight;
+	m_pd3dCommandList->RSSetScissorRects(1, &d3dScissorRect);
+
+	// Shadow Map을 렌더 타겟으로 설정 (깊이만 렌더링)
+	// RTV는 NULL, DSV만 설정
+	m_pd3dCommandList->OMSetRenderTargets(0, NULL, FALSE, &m_d3dShadowMapDsvCPUDescriptorHandle);
+
+	// Root Signature 설정
+	m_pd3dCommandList->SetGraphicsRootSignature(m_pScene->GetGraphicsRootSignature());
+
+	// Descriptor Heap 설정
+	ID3D12DescriptorHeap* ppHeaps[] = { CScene::m_pDescriptorHeap->m_pd3dCbvSrvDescriptorHeap };
+	m_pd3dCommandList->SetDescriptorHeaps(_countof(ppHeaps), ppHeaps);
+
+	// Shadow Map 상수 버퍼 바인딩 (카메라 상수 버퍼 대신)
+	D3D12_GPU_VIRTUAL_ADDRESS d3dcbShadowMapGpuVirtualAddress = m_pd3dcbShadowMap->GetGPUVirtualAddress();
+	m_pd3dCommandList->SetGraphicsRootConstantBufferView(1, d3dcbShadowMapGpuVirtualAddress);  // b1 슬롯
+
+	// Shadow Map을 렌더 타겟으로 설정 (RTV 없음, DSV만)
+	m_pd3dCommandList->OMSetRenderTargets(0, NULL, FALSE, &m_d3dShadowMapDsvCPUDescriptorHandle);
+
+	// Shadow Map 깊이 버퍼 클리어
+	m_pd3dCommandList->ClearDepthStencilView(
+		m_d3dShadowMapDsvCPUDescriptorHandle,
+		D3D12_CLEAR_FLAG_DEPTH,
+		1.0f,  // 깊이 값 1.0으로 클리어
+		0,     // 스텐실 값
+		0,
+		NULL
+	);
+
+	// Shadow Map 셰이더 설정
+	m_pShadowMapShader->Render(m_pd3dCommandList, NULL);
+
+	// 장면 렌더링 (Terrain, Objects 등)
+	// TODO: Shadow Map에 렌더링할 오브젝트들 렌더링
+
+	// Shadow Map을 PIXEL_SHADER_RESOURCE 상태로 전환 (나중에 메인 렌더링에서 사용)
+	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
 }
 
 void CGameFramework::CreateIntermediateRenderTarget()
@@ -1039,6 +1114,10 @@ void CGameFramework::BuildObjects()
 	m_pScene = new CScene(this);
 	if (m_pScene) m_pScene->BuildObjects(m_pd3dDevice, m_pd3dCommandList);
 
+	// Shadow Map 셰이더 생성
+	m_pShadowMapShader = new CShadowMapShader();
+	m_pShadowMapShader->CreateShader(m_pd3dDevice, m_pd3dCommandList, m_pScene->GetGraphicsRootSignature());
+
 	CAirplanePlayer *pAirplanePlayer = new CAirplanePlayer(m_pd3dDevice, m_pd3dCommandList, m_pScene->GetGraphicsRootSignature());
 	pAirplanePlayer->SetPosition(XMFLOAT3(920.0f, 745.0f, 1270.0));
 	m_pScene->m_pPlayer = m_pPlayer = pAirplanePlayer;
@@ -1188,6 +1267,9 @@ void CGameFramework::FrameAdvance()
 
 	// Shadow Map 행렬 업데이트
 	UpdateShadowMapMatrices();
+
+	// Shadow Map 렌더링 (Light의 관점에서)
+	RenderShadowMap();
 
 	D3D12_RESOURCE_BARRIER d3dResourceBarrier;
 	::ZeroMemory(&d3dResourceBarrier, sizeof(D3D12_RESOURCE_BARRIER));
