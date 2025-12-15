@@ -1,7 +1,7 @@
 // ShadowMapShader.hlsl
 
 // Shadow Map용 상수 버퍼 (Light의 관점)
-cbuffer cbShadowMapCameraInfo : register(b1)
+cbuffer cbShadowMapCameraInfo : register(b6)
 {
     matrix gmtxLightView : packoffset(c0);
     matrix gmtxLightProjection : packoffset(c4);

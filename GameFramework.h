@@ -61,6 +61,9 @@ public:
 		XMFLOAT3 m_xmf3LightDirection;       // Light 방향
 		float m_fPadding;
 	};
+
+	//  Getter for ShadowMapShader
+	CShadowMapShader* GetShadowMapShader() { return m_pShadowMapShader; }
 	
 	void CreateOutputTexture();  // 출력 텍스처 생성 함수 추가
 
@@ -157,6 +160,8 @@ private:
 	// Shadow Map 상수 버퍼
 	ID3D12Resource* m_pd3dcbShadowMap = NULL;
 	ShadowMapConstantBuffer* m_pcbMappedShadowMap = NULL;
+
+	bool m_bShadowMapFirstFrame = true;  // 첫 프레임 플래그
 
 #if defined(_DEBUG)
 	ID3D12Debug					*m_pd3dDebugController;

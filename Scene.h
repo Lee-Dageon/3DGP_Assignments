@@ -11,6 +11,7 @@
 #include "WaterShader.h"
 #include "AABBWireframeMesh.h"
 #include "SparkleShader.h"
+#include "ShadowMapShader.h"
 
 
 #define MAX_LIGHTS			16 
@@ -125,7 +126,9 @@ public:
 	// AABB ¹Ú½º ·»´õ¸µ
 	void RenderAABBBoxes(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera);
 	// Shadow Map Àü¿ë ·»´õ¸µ
-	void RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList);  
+	void RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList, CShadowMapShader* pShadowMapShader);
+
+	void RenderGameObjectShadowMap(ID3D12GraphicsCommandList* pd3dCommandList, CGameObject* pObject, CShadowMapShader* pShadowMapShader, int& nRendered);
 
 	CPlayer* m_pPlayer = NULL;
 

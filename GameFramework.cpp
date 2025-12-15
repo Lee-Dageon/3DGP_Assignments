@@ -387,8 +387,6 @@ void CGameFramework::CreateShadowMapConstantBuffer()
 	m_pd3dcbShadowMap->Map(0, NULL, (void**)&m_pcbMappedShadowMap);
 }
 
-// GameFramework.cpp의 UpdateShadowMapMatrices() 함수 수정
-
 void CGameFramework::UpdateShadowMapMatrices()
 {
 
@@ -487,10 +485,21 @@ void CGameFramework::RenderShadowMap()
 	d3dResourceBarrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
 	d3dResourceBarrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
 	d3dResourceBarrier.Transition.pResource = m_pd3dShadowMap;
-	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;  // 이전 상태
-	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_DEPTH_WRITE;
-	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+
+	// 첫 프레임이 아니면 PIXEL_SHADER_RESOURCE에서 DEPTH_WRITE로 전환
+	// 첫 프레임이면 이미 DEPTH_WRITE 상태이므로 전환 스킵
+	if (!m_bShadowMapFirstFrame)
+	{
+		d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+		d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_DEPTH_WRITE;
+		d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+		m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
+	}
+	else
+	{
+		// 첫 프레임: 이미 DEPTH_WRITE 상태이므로 전환 불필요
+		m_bShadowMapFirstFrame = false;
+	}
 
 	// Shadow Map Viewport 설정
 	D3D12_VIEWPORT d3dViewport;
@@ -510,10 +519,6 @@ void CGameFramework::RenderShadowMap()
 	d3dScissorRect.bottom = m_nShadowMapHeight;
 	m_pd3dCommandList->RSSetScissorRects(1, &d3dScissorRect);
 
-	// Shadow Map을 렌더 타겟으로 설정 (깊이만 렌더링)
-	// RTV는 NULL, DSV만 설정
-	m_pd3dCommandList->OMSetRenderTargets(0, NULL, FALSE, &m_d3dShadowMapDsvCPUDescriptorHandle);
-
 	// Root Signature 설정
 	m_pd3dCommandList->SetGraphicsRootSignature(m_pScene->GetGraphicsRootSignature());
 
@@ -521,9 +526,9 @@ void CGameFramework::RenderShadowMap()
 	ID3D12DescriptorHeap* ppHeaps[] = { CScene::m_pDescriptorHeap->m_pd3dCbvSrvDescriptorHeap };
 	m_pd3dCommandList->SetDescriptorHeaps(_countof(ppHeaps), ppHeaps);
 
-	// Shadow Map 상수 버퍼 바인딩 (카메라 상수 버퍼 대신)
+	// Shadow Map 상수 버퍼 바인딩
 	D3D12_GPU_VIRTUAL_ADDRESS d3dcbShadowMapGpuVirtualAddress = m_pd3dcbShadowMap->GetGPUVirtualAddress();
-	m_pd3dCommandList->SetGraphicsRootConstantBufferView(1, d3dcbShadowMapGpuVirtualAddress);  // b1 슬롯
+	m_pd3dCommandList->SetGraphicsRootConstantBufferView(16, d3dcbShadowMapGpuVirtualAddress);
 
 	// Shadow Map을 렌더 타겟으로 설정 (RTV 없음, DSV만)
 	m_pd3dCommandList->OMSetRenderTargets(0, NULL, FALSE, &m_d3dShadowMapDsvCPUDescriptorHandle);
@@ -532,25 +537,22 @@ void CGameFramework::RenderShadowMap()
 	m_pd3dCommandList->ClearDepthStencilView(
 		m_d3dShadowMapDsvCPUDescriptorHandle,
 		D3D12_CLEAR_FLAG_DEPTH,
-		1.0f,  // 깊이 값 1.0으로 클리어
-		0,     // 스텐실 값
+		1.0f,
+		0,
 		0,
 		NULL
 	);
 
-	// Shadow Map 셰이더 설정
-	m_pShadowMapShader->Render(m_pd3dCommandList, NULL);
-
-	// 장면 렌더링 (Terrain, Objects 등)
-	// Scene의 Shadow Map 렌더링 함수 호출
+	// 장면 렌더링
 	if (m_pScene)
 	{
-		m_pScene->RenderShadowMap(m_pd3dCommandList);
+		m_pScene->RenderShadowMap(m_pd3dCommandList, m_pShadowMapShader);
 	}
 
-	// Shadow Map을 PIXEL_SHADER_RESOURCE 상태로 전환 (나중에 메인 렌더링에서 사용)
+	// Shadow Map을 PIXEL_SHADER_RESOURCE 상태로 전환 (항상 수행)
 	d3dResourceBarrier.Transition.StateBefore = D3D12_RESOURCE_STATE_DEPTH_WRITE;
 	d3dResourceBarrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+	d3dResourceBarrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 	m_pd3dCommandList->ResourceBarrier(1, &d3dResourceBarrier);
 }
 

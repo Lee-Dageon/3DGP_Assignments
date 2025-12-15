@@ -961,7 +961,7 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dDescriptorRanges[10].RegisterSpace = 0;
 	pd3dDescriptorRanges[10].OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
 
-	D3D12_ROOT_PARAMETER pd3dRootParameters[16];
+	D3D12_ROOT_PARAMETER pd3dRootParameters[17];
 
 	pd3dRootParameters[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	pd3dRootParameters[0].Descriptor.ShaderRegister = 1; //Camera
@@ -1047,6 +1047,12 @@ ID3D12RootSignature* CScene::CreateGraphicsRootSignature(ID3D12Device* pd3dDevic
 	pd3dRootParameters[15].Descriptor.ShaderRegister = 5; // register(b5)
 	pd3dRootParameters[15].Descriptor.RegisterSpace = 0;
 	pd3dRootParameters[15].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+
+	// Shadow Map 상수 버퍼 파라미터 추가 (새로운 파라미터)
+	pd3dRootParameters[16].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+	pd3dRootParameters[16].Descriptor.ShaderRegister = 6; // register(b6) - Shadow Map 전용
+	pd3dRootParameters[16].Descriptor.RegisterSpace = 0;
+	pd3dRootParameters[16].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
 
 	// 2가지의 Static Sampler 설정(샘플러 규칙)
 	D3D12_STATIC_SAMPLER_DESC pd3dSamplerDescs[2];
@@ -1587,26 +1593,42 @@ void CScene::AnimateObjects(float fTimeElapsed, ID3D12GraphicsCommandList* pd3dC
 	// ==========================================
 }
 
-void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList)
+void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList, CShadowMapShader* pShadowMapShader)
 {
-	// Terrain 렌더링
-	//if (m_pTerrain)
-	//{
-	//	XMFLOAT4X4 xmf4x4TerrainWorld = Matrix4x4::Identity();
-	//	pd3dCommandList->SetGraphicsRoot32BitConstants(1, 16, &xmf4x4TerrainWorld, 0);
+	// Shadow Map Pipeline State를 명시적으로 설정
+	if (pShadowMapShader)
+	{
+		pShadowMapShader->Render(pd3dCommandList, NULL);
+	}
 
-	//	// Terrain의 메시 직접 렌더링
-	//	// Terrain은 CHeightMapTerrain이므로 메시 접근 방법을 확인해야 해
-	//	// 일단은 Terrain은 복잡하므로 나중에 처리하고, Objects와 Player부터
-	//}
+	static int nCallCount = 0;
+	nCallCount++;
 
-	// 3D Objects 렌더링 (헬리콥터 등)
+	// 첫 호출 시 정보 출력
+	if (nCallCount == 1)
+	{
+		char szMsg[256];
+		sprintf_s(szMsg, "=== Scene::RenderShadowMap() Called ===\n");
+		OutputDebugStringA(szMsg);
+	}
+
+	// 3D Objects 렌더링 (헬리콥터 등) - 중복 제거
 	if (m_ppShaders && m_ppShaders[0])
 	{
 		CObjectsShader* pObjectsShader = dynamic_cast<CObjectsShader*>(m_ppShaders[0]);
 		if (pObjectsShader)
 		{
 			int nObjects = pObjectsShader->GetNumberOfObjects();
+
+			// 첫 호출 시 정보 출력
+			if (nCallCount == 1)
+			{
+				char szMsg[256];
+				sprintf_s(szMsg, "Objects to render: %d\n", nObjects);
+				OutputDebugStringA(szMsg);
+			}
+
+			int nRendered = 0;
 			for (int i = 0; i < nObjects; i++)
 			{
 				CGameObject* pObject = pObjectsShader->GetObject(i);
@@ -1615,7 +1637,7 @@ void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList)
 					// 오브젝트의 월드 행렬 업데이트
 					pObject->UpdateShaderVariable(pd3dCommandList, &pObject->m_xmf4x4World);
 
-					// 오브젝트의 메시 직접 렌더링 (Shadow Map 셰이더 사용)
+					// 오브젝트의 메시 직접 렌더링
 					if (pObject->m_ppMeshes)
 					{
 						for (int j = 0; j < pObject->m_nMeshes; j++)
@@ -1623,10 +1645,25 @@ void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList)
 							if (pObject->m_ppMeshes[j])
 							{
 								pObject->m_ppMeshes[j]->Render(pd3dCommandList, 0);
+								nRendered++;
 							}
 						}
 					}
+
+					// 자식 오브젝트도 재귀적으로 렌더링 (중요!)
+					if (pObject->m_pChild)
+					{
+						RenderGameObjectShadowMap(pd3dCommandList, pObject->m_pChild, pShadowMapShader, nRendered);
+					}
 				}
+			}
+
+			// 첫 호출 시 정보 출력
+			if (nCallCount == 1)
+			{
+				char szMsg[256];
+				sprintf_s(szMsg, "Top-level objects: %d, Total meshes rendered: %d\n", nObjects, nRendered);
+				OutputDebugStringA(szMsg);
 			}
 		}
 	}
@@ -1648,9 +1685,49 @@ void CScene::RenderShadowMap(ID3D12GraphicsCommandList* pd3dCommandList)
 				}
 			}
 		}
+
+		// Player의 자식도 렌더링
+		if (m_pPlayer->m_pChild)
+		{
+			int nDummy = 0;
+			RenderGameObjectShadowMap(pd3dCommandList, m_pPlayer->m_pChild,pShadowMapShader, nDummy);
+		}
 	}
 }
 
+// 헬퍼 함수 수정 (1693줄부터)
+void CScene::RenderGameObjectShadowMap(ID3D12GraphicsCommandList* pd3dCommandList, CGameObject* pObject, CShadowMapShader* pShadowMapShader, int& nRendered)
+{
+	if (!pObject) return;
+
+	// Pipeline State가 바뀌었을 수 있으므로 다시 설정 (안전을 위해)
+	if (pShadowMapShader)
+	{
+		pShadowMapShader->Render(pd3dCommandList, NULL);
+	}
+
+	// 월드 행렬 업데이트
+	pObject->UpdateShaderVariable(pd3dCommandList, &pObject->m_xmf4x4World);
+
+	// 메시 렌더링
+	if (pObject->m_ppMeshes)
+	{
+		for (int j = 0; j < pObject->m_nMeshes; j++)
+		{
+			if (pObject->m_ppMeshes[j])
+			{
+				pObject->m_ppMeshes[j]->Render(pd3dCommandList, 0);
+				nRendered++;
+			}
+		}
+	}
+
+	// 형제와 자식도 재귀적으로 렌더링
+	if (pObject->m_pSibling)
+		RenderGameObjectShadowMap(pd3dCommandList, pObject->m_pSibling, pShadowMapShader, nRendered);
+	if (pObject->m_pChild)
+		RenderGameObjectShadowMap(pd3dCommandList, pObject->m_pChild, pShadowMapShader, nRendered);
+}
 void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera)
 {
 	if (m_pGameFramework->GetGameState() == GameState::MainMenu)
