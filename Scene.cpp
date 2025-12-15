@@ -178,7 +178,7 @@ void CScene::BuildDefaultLightsAndMaterials()
 	m_pLights[2].m_xmf4Ambient = XMFLOAT4(0.3f, 0.3f, 0.3f, 1.0f);
 	m_pLights[2].m_xmf4Diffuse = XMFLOAT4(0.7f, 0.7f, 0.7f, 1.0f);
 	m_pLights[2].m_xmf4Specular = XMFLOAT4(0.4f, 0.4f, 0.4f, 0.0f);
-	m_pLights[2].m_xmf3Direction = XMFLOAT3(1.0f, 0.0f, 0.0f);
+	m_pLights[2].m_xmf3Direction = XMFLOAT3(1.0f, 0.0f, 0.0f); 
 	m_pLights[3].m_bEnable = true;
 	m_pLights[3].m_nType = SPOT_LIGHT;
 	m_pLights[3].m_fRange = 600.0f;
@@ -1824,6 +1824,23 @@ void CScene::Render(ID3D12GraphicsCommandList* pd3dCommandList, CCamera* pCamera
 			D3D12_GPU_VIRTUAL_ADDRESS d3dcbTessellationGpuVirtualAddress =
 				m_pd3dcbTessellation->GetGPUVirtualAddress();
 			pd3dCommandList->SetGraphicsRootConstantBufferView(15, d3dcbTessellationGpuVirtualAddress);
+		}
+
+		// Shadow Map 상수 버퍼 바인딩 (Root Signature 설정 후 다시 바인딩)
+		CGameFramework* pGameFramework = m_pGameFramework;
+		if (pGameFramework && pGameFramework->GetShadowMapConstantBuffer())
+		{
+			D3D12_GPU_VIRTUAL_ADDRESS d3dcbShadowMapGpuVirtualAddress =
+				pGameFramework->GetShadowMapConstantBuffer()->GetGPUVirtualAddress();
+			pd3dCommandList->SetGraphicsRootConstantBufferView(16, d3dcbShadowMapGpuVirtualAddress);
+		}
+
+		// Shadow Map SRV 바인딩 (Root Signature 설정 후 다시 바인딩)
+		if (pGameFramework)
+		{
+			D3D12_GPU_DESCRIPTOR_HANDLE d3dShadowMapSrvGPUDescriptorHandle =
+				pGameFramework->GetShadowMapSrvGPUDescriptorHandle();
+			pd3dCommandList->SetGraphicsRootDescriptorTable(17, d3dShadowMapSrvGPUDescriptorHandle);
 		}
 
 		// 배경 렌더링

@@ -50,6 +50,10 @@ public:
 	void CreateShadowMap();  // Shadow Map 생성 함수
 	void CreateShadowMapConstantBuffer();  // Shadow Map 상수 버퍼 생성
 	void UpdateShadowMapMatrices();        // Light의 관점 행렬 계산 및 업데이트
+
+	// 
+	ID3D12Resource* GetShadowMapConstantBuffer() const { return m_pd3dcbShadowMap; }
+	D3D12_GPU_DESCRIPTOR_HANDLE GetShadowMapSrvGPUDescriptorHandle() const { return m_d3dShadowMapSrvGPUDescriptorHandle; }
 	
 	void RenderShadowMap();  // Shadow Map 렌더링 패스
 	// Shadow Map 상수 버퍼 구조체
@@ -59,7 +63,7 @@ public:
 		XMFLOAT4X4 m_xmf4x4LightProjection;  // Light의 관점에서 프로젝션 행렬
 		XMFLOAT4X4 m_xmf4x4LightViewProjection;  // Light의 뷰*프로젝션 행렬
 		XMFLOAT3 m_xmf3LightDirection;       // Light 방향
-		float m_fPadding;
+		float m_fShadowMapSize;
 	};
 
 	//  Getter for ShadowMapShader

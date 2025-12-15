@@ -71,7 +71,10 @@ Texture2D gtxtEmissionTexture : register(t10);
 Texture2D gtxtDetailAlbedoTexture : register(t11);
 Texture2D gtxtDetailNormalTexture : register(t12);
 // Shadow Map 텍스처
-Texture2D gtxtShadowMap : register(t13);
+Texture2D gtxtShadowMap : register(t19);
+
+// 디버깅용: Shadow Map을 float로 샘플링하기 위한 별도 선언
+Texture2D<float> gtxtShadowMapFloat : register(t19);
 
 SamplerState gssWrap : register(s0);
 // Shadow Map 비교용 Sampler (깊이 비교용)
@@ -116,62 +119,90 @@ VS_STANDARD_OUTPUT VSStandard(VS_STANDARD_INPUT input)
 
 float4 PSStandard(VS_STANDARD_OUTPUT input) : SV_TARGET
 {
-	float4 cAlbedoColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
-	float4 cSpecularColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
-	float4 cNormalColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
-	float4 cMetallicColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
-	float4 cEmissionColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    float4 cAlbedoColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    float4 cSpecularColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    float4 cNormalColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    float4 cMetallicColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    float4 cEmissionColor = float4(0.0f, 0.0f, 0.0f, 1.0f);
 
-	if (gnTexturesMask & MATERIAL_ALBEDO_MAP) cAlbedoColor = gtxtAlbedoTexture.Sample(gssWrap, input.uv);
-	if (gnTexturesMask & MATERIAL_SPECULAR_MAP) cSpecularColor = gtxtSpecularTexture.Sample(gssWrap, input.uv);
-	if (gnTexturesMask & MATERIAL_NORMAL_MAP) cNormalColor = gtxtNormalTexture.Sample(gssWrap, input.uv);
-	if (gnTexturesMask & MATERIAL_METALLIC_MAP) cMetallicColor = gtxtMetallicTexture.Sample(gssWrap, input.uv);
-	if (gnTexturesMask & MATERIAL_EMISSION_MAP) cEmissionColor = gtxtEmissionTexture.Sample(gssWrap, input.uv);
+    if (gnTexturesMask & MATERIAL_ALBEDO_MAP)
+        cAlbedoColor = gtxtAlbedoTexture.Sample(gssWrap, input.uv);
+    if (gnTexturesMask & MATERIAL_SPECULAR_MAP)
+        cSpecularColor = gtxtSpecularTexture.Sample(gssWrap, input.uv);
+    if (gnTexturesMask & MATERIAL_NORMAL_MAP)
+        cNormalColor = gtxtNormalTexture.Sample(gssWrap, input.uv);
+    if (gnTexturesMask & MATERIAL_METALLIC_MAP)
+        cMetallicColor = gtxtMetallicTexture.Sample(gssWrap, input.uv);
+    if (gnTexturesMask & MATERIAL_EMISSION_MAP)
+        cEmissionColor = gtxtEmissionTexture.Sample(gssWrap, input.uv);
 
-	float4 cIllumination = float4(1.0f, 1.0f, 1.0f, 1.0f);
-	float4 cColor = cAlbedoColor + cSpecularColor + cEmissionColor;
-	
-// Shadow Map 좌표 변환 및 비교
+    float4 cIllumination = float4(1.0f, 1.0f, 1.0f, 1.0f);
+    float4 cColor = cAlbedoColor + cSpecularColor + cEmissionColor;
+    
+    // Shadow Map 좌표 변환 및 비교
     float shadow = 1.0f; // 기본값: 그림자 없음
-	
-	// w 값이 0 이하이면 뒤에 있는 것이므로 그림자 없음
+    
+    // w 값이 0 이하이면 뒤에 있는 것이므로 그림자 없음
     if (input.positionLightSpace.w > 0.0f)
     {
         float3 projCoords = input.positionLightSpace.xyz / input.positionLightSpace.w;
-		
-		// NDC 좌표를 [0, 1] 범위로 변환
         projCoords.xy = projCoords.xy * 0.5f + 0.5f; // [-1, 1] -> [0, 1]
         projCoords.y = 1.0f - projCoords.y; // Y축 뒤집기
-		
-		// 범위 체크 (0.0 ~ 1.0 범위 내에 있는지 확인, 경계값 제외)
+        
+        // 범위 체크
         if (projCoords.x > 0.0f && projCoords.x < 1.0f &&
-		    projCoords.y > 0.0f && projCoords.y < 1.0f &&
-		    projCoords.z > 0.0f && projCoords.z < 1.0f)
+            projCoords.y > 0.0f && projCoords.y < 1.0f &&
+            projCoords.z > 0.0f && projCoords.z < 1.0f)
         {
+            // 디버깅: Shadow Map 깊이 값 직접 확인
+            float shadowMapDepth = gtxtShadowMapFloat.SampleLevel(gssWrap, projCoords.xy, 0);
+            
+            // 디버깅 모드: Shadow Map 깊이 값 시각화
+            // 주석 해제하면 Shadow Map 깊이 값이 보임 (0=검은색=가까움, 1=흰색=멀음)
+            //return float4(shadowMapDepth, shadowMapDepth, shadowMapDepth, 1.0f);
+            
+            // 실제 그림자 계산
             float currentDepth = projCoords.z;
             float bias = 0.005f;
             shadow = gtxtShadowMap.SampleCmpLevelZero(gssShadowMap, projCoords.xy, currentDepth - bias);
+            
+            // 디버깅: shadow 값 확인
+            // 주석 해제하면 그림자 여부가 보임 (0=검은색=그림자, 1=흰색=그림자없음)
+            //return float4(shadow, shadow, shadow, 1.0f);
+            
+            // 디버깅: currentDepth와 shadowMapDepth 비교
+            // 주석 해제하면 깊이 비교 결과가 보임
+            //if (currentDepth <= shadowMapDepth + bias)
+            //    return float4(0.0f, 0.0f, 0.0f, 1.0f); // 검은색 (그림자)
+            //else
+            //    return float4(1.0f, 1.0f, 1.0f, 1.0f); // 흰색 (그림자 없음)
+            
+            // 디버깅: 모든 값 확인
+            //float r = shadowMapDepth; // 빨간색 = Shadow Map 깊이 (1.0이면 문제)
+            //float g = currentDepth; // 초록색 = 현재 깊이
+            //float b = (currentDepth <= shadowMapDepth + bias) ? 1.0f : 0.0f; // 파란색 = 비교 결과
+            //return float4(r, g, b, 1.0f);
         }
-		// 범위 밖이면 shadow = 1.0f 유지 (그림자 없음)
+        // 범위 밖이면 shadow = 1.0f 유지 (그림자 없음)
     }
-	
-	// 그림자 적용
-	float shadowFactor = lerp(0.3f, 1.0f, shadow);
-	
-	if (gnTexturesMask & MATERIAL_NORMAL_MAP)
-	{
-		float3 normalW = input.normalW;
-		float3x3 TBN = float3x3(normalize(input.tangentW), normalize(input.bitangentW), normalize(input.normalW));
-		float3 vNormal = normalize(cNormalColor.rgb * 2.0f - 1.0f);
-		normalW = normalize(mul(vNormal, TBN));
-		cIllumination = Lighting(input.positionW, normalW);
-		cColor = lerp(cColor, cIllumination, 0.5f);
-	}
-	
-	// 그림자 적용
-	cColor *= shadowFactor;
+    
+    // 그림자 적용
+    float shadowFactor = lerp(0.3f, 1.0f, shadow);
+    
+    if (gnTexturesMask & MATERIAL_NORMAL_MAP)
+    {
+        float3 normalW = input.normalW;
+        float3x3 TBN = float3x3(normalize(input.tangentW), normalize(input.bitangentW), normalize(input.normalW));
+        float3 vNormal = normalize(cNormalColor.rgb * 2.0f - 1.0f);
+        normalW = normalize(mul(vNormal, TBN));
+        cIllumination = Lighting(input.positionW, normalW);
+        cColor = lerp(cColor, cIllumination, 0.5f);
+    }
+    
+    // 그림자 적용
+    cColor *= shadowFactor;
 
-	return(cColor);
+    return (cColor);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -329,6 +360,8 @@ struct DS_TERRAIN_OUTPUT
     float2 uv0 : TEXCOORD0;
     float2 uv1 : TEXCOORD1;
     float tessFactor : TEXCOORD2; // Tessellation Factor 추가
+    float4 positionLightSpace : TEXCOORD3; // Shadow Map 좌표 계산용 추가
+    
 };
 
 // ========== Vertex Shader 수정 ==========
@@ -517,6 +550,10 @@ DS_TERRAIN_OUTPUT DSTerrain(HS_CONSTANT_OUTPUT input,
     // 최종 변환 (뷰/프로젝션)
     float4 position_World = float4(positionW, 1.0f);
     output.position = mul(mul(position_World, gmtxView), gmtxProjection);
+    
+    // Light Space Position 계산 (Shadow Map 좌표)
+    output.positionLightSpace = mul(position_World, gmtxLightViewProjection);
+    
     output.color = color;
     output.uv0 = uv0;
     output.uv1 = uv1;
@@ -542,6 +579,30 @@ float4 PSTerrain(DS_TERRAIN_OUTPUT input) : SV_TARGET
     // Factor 색상만 표시하려면:
     //return tessColor;
     //return (cColor);
+    
+     // Shadow Map 좌표 변환 및 그림자 계산
+    float shadow = 1.0f; // 기본값: 그림자 없음
+    
+    if (input.positionLightSpace.w > 0.0f)
+    {
+        float3 projCoords = input.positionLightSpace.xyz / input.positionLightSpace.w;
+        projCoords.xy = projCoords.xy * 0.5f + 0.5f; // [-1, 1] -> [0, 1]
+        projCoords.y = 1.0f - projCoords.y; // Y축 뒤집기
+        
+        // 범위 체크
+        if (projCoords.x > 0.0f && projCoords.x < 1.0f &&
+            projCoords.y > 0.0f && projCoords.y < 1.0f &&
+            projCoords.z > 0.0f && projCoords.z < 1.0f)
+        {
+            float currentDepth = projCoords.z;
+            float bias = 0.005f;
+            shadow = gtxtShadowMap.SampleCmpLevelZero(gssShadowMap, projCoords.xy, currentDepth - bias);
+        }
+    }
+    
+    // 그림자 적용
+    float shadowFactor = lerp(0.0f, 1.0f, shadow);
+    cColor *= shadowFactor;
     
     // 원래 색상과 혼합하려면:
     return cColor * 0.8f + tessColor * 0.2f;

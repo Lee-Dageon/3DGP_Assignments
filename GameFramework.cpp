@@ -396,6 +396,9 @@ void CGameFramework::UpdateShadowMapMatrices()
 	// Directional Light 직접 접근 (Light[2])
 	LIGHT* pDirectionalLight = m_pScene->GetDirectionalLight();
 
+	// Shadow Map 크기 저장
+	m_pcbMappedShadowMap->m_fShadowMapSize = (float)m_nShadowMapWidth;  // 또는 shadowMapSize 값
+
 	//디버깅
 	//// Light 정보 출력 (첫 프레임에만)
 	//static bool bFirstTime = true;
@@ -433,16 +436,15 @@ void CGameFramework::UpdateShadowMapMatrices()
 	// 장면의 고정된 중심점 (Terrain 중심 기준)
 	// Terrain 크기: 257x257, Scale: 18.0f -> 대략 2300x2300 크기
 	// 중심을 원점 근처로 설정
-	XMFLOAT3 sceneCenter = XMFLOAT3(0.0f, 50.0f, 0.0f);  // Y는 적당한 높이
+	XMFLOAT3 sceneCenter = XMFLOAT3(2313.0f, 50.0f, 2313.0f);  // Terrain 중심
 	XMVECTOR vSceneCenter = XMLoadFloat3(&sceneCenter);
 
 	// Light가 비추는 타겟 (장면 중심)
 	XMFLOAT3 lightTarget = sceneCenter;
 
 	// Light의 위치 (타겟에서 Light 방향 반대쪽으로 충분히 멀리)
-	// Directional light는 평행한 빛이므로 위치는 중요하지 않지만, 
 	// 뷰 행렬을 만들기 위해 충분히 멀리 떨어진 위치 설정
-	XMVECTOR vLightPosition = vSceneCenter - vLightDirection * 500.0f;
+	XMVECTOR vLightPosition = vSceneCenter + vLightDirection * 500.0f;
 	XMFLOAT3 lightPosition;
 	XMStoreFloat3(&lightPosition, vLightPosition);
 
@@ -1286,6 +1288,10 @@ void CGameFramework::FrameAdvance()
 
 	// Shadow Map 렌더링 (Light의 관점에서)
 	RenderShadowMap();
+
+	// Shadow Map 상수 버퍼 바인딩 (메인 렌더링용, Root Parameter [16])
+	D3D12_GPU_VIRTUAL_ADDRESS d3dcbShadowMapGpuVirtualAddress = m_pd3dcbShadowMap->GetGPUVirtualAddress();
+	m_pd3dCommandList->SetGraphicsRootConstantBufferView(16, d3dcbShadowMapGpuVirtualAddress);
 
 	// Shadow Map SRV 바인딩 (메인 렌더링용, Root Parameter [17])
 	m_pd3dCommandList->SetGraphicsRootDescriptorTable(17, m_d3dShadowMapSrvGPUDescriptorHandle);
