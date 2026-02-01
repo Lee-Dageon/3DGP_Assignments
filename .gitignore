@@ -1,6 +1,26 @@
 # Created by https://www.toptal.com/developers/gitignore/api/c++,visualstudio
 # Edit at https://www.toptal.com/developers/gitignore?templates=c++,visualstudio
 
+**/.vs/
+**/ipch/
+
+# 어느 폴더 안에 있든 상관없이 모든 .vs 폴더 제외
+**/.vs/
+
+# 어느 폴더 안에 있든 모든 ipch 폴더 제외
+**/ipch/
+
+# 모든 자식 폴더의 빌드 결과물 제외
+**/[Dd]ebug/
+**/[Rr]elease/
+**/x64/
+**/x86/
+
+# 특정 확장자 파일들도 모든 폴더에서 찾아서 제외
+**/*.vsidx
+**/*.suo
+**/*.user
+
 ### C++ ###
 # Prerequisites
 *.d
