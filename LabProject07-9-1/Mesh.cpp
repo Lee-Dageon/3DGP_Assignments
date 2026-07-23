@@ -172,6 +172,8 @@ CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12Gra
 	if (m_pHeightMapPixels && (m_nVertices > 0))
 	{
 		vector<XMFLOAT3> xmf3Positions(m_nVertices);
+		vector<XMFLOAT3> xmf3Normals(m_nVertices);
+		vector<UINT> pnIndices(m_nIndices);
 
 		for (int z = 0; z < m_nLength; z++)
 		{
@@ -179,6 +181,27 @@ CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12Gra
 			{
 				int nIndex = (z * m_nWidth) + x;
 				xmf3Positions[nIndex] = XMFLOAT3(x * m_xmf3Scale.x, OnGetHeight(x, z), z * m_xmf3Scale.z);
+				xmf3Normals[nIndex] = OnGetNormal(x, z);
+			}
+		}
+
+		int nIndex = 0;
+		for (int z = 0; z < (m_nLength - 1); z++)
+		{
+			for (int x = 0; x < (m_nWidth - 1); x++)
+			{
+				int nBottomLeft = (z * m_nWidth) + x;
+				int nTopLeft = ((z + 1) * m_nWidth) + x;
+				int nBottomRight = nBottomLeft + 1;
+				int nTopRight = nTopLeft + 1;
+
+				pnIndices[nIndex++] = nBottomLeft;
+				pnIndices[nIndex++] = nTopLeft;
+				pnIndices[nIndex++] = nTopRight;
+
+				pnIndices[nIndex++] = nBottomLeft;
+				pnIndices[nIndex++] = nTopRight;
+				pnIndices[nIndex++] = nBottomRight;
 			}
 		}
 	}
