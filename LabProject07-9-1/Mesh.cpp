@@ -168,6 +168,20 @@ CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12Gra
 			::fclose(pFile);
 		}
 	}
+
+	if (m_pHeightMapPixels && (m_nVertices > 0))
+	{
+		vector<XMFLOAT3> xmf3Positions(m_nVertices);
+
+		for (int z = 0; z < m_nLength; z++)
+		{
+			for (int x = 0; x < m_nWidth; x++)
+			{
+				int nIndex = (z * m_nWidth) + x;
+				xmf3Positions[nIndex] = XMFLOAT3(x * m_xmf3Scale.x, OnGetHeight(x, z), z * m_xmf3Scale.z);
+			}
+		}
+	}
 }
 
 CHeightMapTerrainMesh::~CHeightMapTerrainMesh()
