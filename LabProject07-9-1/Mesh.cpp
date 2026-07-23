@@ -192,7 +192,13 @@ float CHeightMapTerrainMesh::OnGetHeight(int x, int z) const
 
 XMFLOAT3 CHeightMapTerrainMesh::OnGetNormal(int x, int z) const
 {
-	return(XMFLOAT3(0.0f, 1.0f, 0.0f));
+	float fLeft = OnGetHeight(x - 1, z);
+	float fRight = OnGetHeight(x + 1, z);
+	float fDown = OnGetHeight(x, z - 1);
+	float fUp = OnGetHeight(x, z + 1);
+
+	XMFLOAT3 xmf3Normal = XMFLOAT3(fLeft - fRight, 2.0f, fDown - fUp);
+	return(Vector3::Normalize(xmf3Normal));
 }
 
 void CHeightMapTerrainMesh::Render(ID3D12GraphicsCommandList *pd3dCommandList)
