@@ -178,7 +178,16 @@ void CHeightMapTerrainMesh::ReleaseUploadBuffers()
 
 float CHeightMapTerrainMesh::OnGetHeight(int x, int z) const
 {
-	return(0.0f);
+	if (!m_pHeightMapPixels) return(0.0f);
+
+	if (x < 0) x = 0;
+	else if (x >= m_nWidth) x = m_nWidth - 1;
+
+	if (z < 0) z = 0;
+	else if (z >= m_nLength) z = m_nLength - 1;
+
+	const int nIndex = (z * m_nWidth) + x;
+	return(float(m_pHeightMapPixels[nIndex]) * m_xmf3Scale.y);
 }
 
 XMFLOAT3 CHeightMapTerrainMesh::OnGetNormal(int x, int z) const
