@@ -113,3 +113,42 @@ protected:
 public:
 	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet);
 };
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//
+class CHeightMapTerrainMesh : public CMesh
+{
+public:
+	CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList, const char *pHeightMapFileName, int nWidth, int nLength, XMFLOAT3 xmf3Scale);
+	virtual ~CHeightMapTerrainMesh();
+
+	virtual void ReleaseUploadBuffers();
+
+protected:
+	BYTE							*m_pHeightMapPixels = NULL;
+
+	ID3D12Resource					*m_pd3dPositionBuffer = NULL;
+	ID3D12Resource					*m_pd3dPositionUploadBuffer = NULL;
+	D3D12_VERTEX_BUFFER_VIEW		m_d3dPositionBufferView;
+
+	ID3D12Resource					*m_pd3dNormalBuffer = NULL;
+	ID3D12Resource					*m_pd3dNormalUploadBuffer = NULL;
+	D3D12_VERTEX_BUFFER_VIEW		m_d3dNormalBufferView;
+
+	ID3D12Resource					*m_pd3dIndexBuffer = NULL;
+	ID3D12Resource					*m_pd3dIndexUploadBuffer = NULL;
+	D3D12_INDEX_BUFFER_VIEW			m_d3dIndexBufferView;
+
+	int								m_nWidth = 0;
+	int								m_nLength = 0;
+	int								m_nIndices = 0;
+	XMFLOAT3						m_xmf3Scale = XMFLOAT3(1.0f, 1.0f, 1.0f);
+
+protected:
+	float OnGetHeight(int x, int z) const;
+	XMFLOAT3 OnGetNormal(int x, int z) const;
+
+public:
+	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList);
+	virtual void Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet);
+};
