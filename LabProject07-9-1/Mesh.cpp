@@ -144,3 +144,53 @@ void CMeshIlluminatedFromFile::Render(ID3D12GraphicsCommandList *pd3dCommandList
 		pd3dCommandList->DrawInstanced(m_nVertices, 1, m_nOffset, 0);
 	}
 }
+
+/////////////////////////////////////////////////////////////////////////////////////////////////
+//
+CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *pd3dCommandList, const char *pHeightMapFileName, int nWidth, int nLength, XMFLOAT3 xmf3Scale)
+{
+	m_nWidth = nWidth;
+	m_nLength = nLength;
+	m_xmf3Scale = xmf3Scale;
+	m_nType = VERTEXT_POSITION | VERTEXT_NORMAL;
+
+	if (pHeightMapFileName && (m_nWidth > 0) && (m_nLength > 0))
+	{
+		FILE *pFile = NULL;
+		::fopen_s(&pFile, pHeightMapFileName, "rb");
+		if (pFile)
+		{
+			const int nPixels = m_nWidth * m_nLength;
+			m_pHeightMapPixels = new BYTE[nPixels];
+			::fread(m_pHeightMapPixels, sizeof(BYTE), nPixels, pFile);
+			::fclose(pFile);
+		}
+	}
+}
+
+CHeightMapTerrainMesh::~CHeightMapTerrainMesh()
+{
+}
+
+void CHeightMapTerrainMesh::ReleaseUploadBuffers()
+{
+}
+
+float CHeightMapTerrainMesh::OnGetHeight(int x, int z) const
+{
+	return(0.0f);
+}
+
+XMFLOAT3 CHeightMapTerrainMesh::OnGetNormal(int x, int z) const
+{
+	return(XMFLOAT3(0.0f, 1.0f, 0.0f));
+}
+
+void CHeightMapTerrainMesh::Render(ID3D12GraphicsCommandList *pd3dCommandList)
+{
+}
+
+void CHeightMapTerrainMesh::Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet)
+{
+	Render(pd3dCommandList);
+}
