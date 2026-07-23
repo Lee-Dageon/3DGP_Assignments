@@ -153,6 +153,8 @@ CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12Gra
 	m_nLength = nLength;
 	m_xmf3Scale = xmf3Scale;
 	m_nType = VERTEXT_POSITION | VERTEXT_NORMAL;
+	m_nVertices = (m_nWidth > 0 && m_nLength > 0) ? (m_nWidth * m_nLength) : 0;
+	m_nIndices = (m_nWidth > 1 && m_nLength > 1) ? ((m_nWidth - 1) * (m_nLength - 1) * 6) : 0;
 
 	if (pHeightMapFileName && (m_nWidth > 0) && (m_nLength > 0))
 	{
