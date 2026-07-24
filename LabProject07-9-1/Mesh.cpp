@@ -225,10 +225,20 @@ CHeightMapTerrainMesh::CHeightMapTerrainMesh(ID3D12Device *pd3dDevice, ID3D12Gra
 
 CHeightMapTerrainMesh::~CHeightMapTerrainMesh()
 {
+	if (m_pHeightMapPixels) delete[] m_pHeightMapPixels;
+	if (m_pd3dPositionBuffer) m_pd3dPositionBuffer->Release();
+	if (m_pd3dNormalBuffer) m_pd3dNormalBuffer->Release();
+	if (m_pd3dIndexBuffer) m_pd3dIndexBuffer->Release();
 }
 
 void CHeightMapTerrainMesh::ReleaseUploadBuffers()
 {
+	if (m_pd3dPositionUploadBuffer) m_pd3dPositionUploadBuffer->Release();
+	m_pd3dPositionUploadBuffer = NULL;
+	if (m_pd3dNormalUploadBuffer) m_pd3dNormalUploadBuffer->Release();
+	m_pd3dNormalUploadBuffer = NULL;
+	if (m_pd3dIndexUploadBuffer) m_pd3dIndexUploadBuffer->Release();
+	m_pd3dIndexUploadBuffer = NULL;
 }
 
 float CHeightMapTerrainMesh::OnGetHeight(int x, int z) const
