@@ -130,6 +130,7 @@ void CPlayer::Rotate(float x, float y, float z)
 		}
 		if (z != 0.0f)
 		{
+			// 속도 설정
 			XMMATRIX xmmtxRotate = XMMatrixRotationAxis(XMLoadFloat3(&m_xmf3Look), XMConvertToRadians(z));
 			m_xmf3Up = Vector3::TransformNormal(m_xmf3Up, xmmtxRotate);
 			m_xmf3Right = Vector3::TransformNormal(m_xmf3Right, xmmtxRotate);
