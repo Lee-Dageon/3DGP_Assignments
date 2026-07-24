@@ -70,7 +70,7 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 
 	BuildDefaultLightsAndMaterials();
 
-	m_nGameObjects = 7;
+	m_nGameObjects = 8;
 	m_ppGameObjects = new CGameObject*[m_nGameObjects];
 
 	CGameObject *pApacheModel = CGameObject::LoadGeometryFromFile(pd3dDevice, pd3dCommandList, m_pd3dGraphicsRootSignature, "Model/Apache.bin");
@@ -140,6 +140,24 @@ void CScene::BuildObjects(ID3D12Device *pd3dDevice, ID3D12GraphicsCommandList *p
 	pTankObject->SetScale(18.0f, 18.0f, 18.0f);
 	pTankObject->Rotate(0.0f, -90.0f, 0.0f);
 	m_ppGameObjects[6] = pTankObject;
+
+	// add Terrain Object
+	CGameObject *pTerrainObject = new CGameObject();
+	pTerrainObject->SetMesh(new CHeightMapTerrainMesh(pd3dDevice, pd3dCommandList, "HeightMap.raw", 257, 257, XMFLOAT3(8.0f, 0.25f, 8.0f)));
+	pTerrainObject->m_nMaterials = 1;
+	pTerrainObject->m_ppMaterials = new CMaterial*[1];
+	pTerrainObject->m_ppMaterials[0] = NULL;
+
+	CMaterial *pTerrainMaterial = new CMaterial();
+	pTerrainMaterial->SetIlluminatedShader();
+	CMaterialColors *pTerrainColors = new CMaterialColors();
+	pTerrainColors->m_xmf4Ambient = XMFLOAT4(0.2f, 0.2f, 0.2f, 1.0f);
+	pTerrainColors->m_xmf4Diffuse = XMFLOAT4(0.35f, 0.5f, 0.25f, 1.0f);
+	pTerrainColors->m_xmf4Specular = XMFLOAT4(0.1f, 0.1f, 0.1f, 8.0f);
+	pTerrainMaterial->SetMaterialColors(pTerrainColors);
+	pTerrainObject->SetMaterial(0, pTerrainMaterial);
+	pTerrainObject->SetPosition(-1024.0f, -10.0f, -1024.0f);
+	m_ppGameObjects[7] = pTerrainObject;
 
 	CreateShaderVariables(pd3dDevice, pd3dCommandList);
 }
