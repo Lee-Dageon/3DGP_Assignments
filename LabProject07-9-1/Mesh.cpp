@@ -258,6 +258,11 @@ XMFLOAT3 CHeightMapTerrainMesh::OnGetNormal(int x, int z) const
 
 void CHeightMapTerrainMesh::Render(ID3D12GraphicsCommandList *pd3dCommandList)
 {
+	D3D12_VERTEX_BUFFER_VIEW pVertexBufferViews[2] = { m_d3dPositionBufferView, m_d3dNormalBufferView };
+	pd3dCommandList->IASetPrimitiveTopology(m_d3dPrimitiveTopology);
+	pd3dCommandList->IASetVertexBuffers(m_nSlot, 2, pVertexBufferViews);
+	pd3dCommandList->IASetIndexBuffer(&m_d3dIndexBufferView);
+	pd3dCommandList->DrawIndexedInstanced(m_nIndices, 1, 0, 0, 0);
 }
 
 void CHeightMapTerrainMesh::Render(ID3D12GraphicsCommandList *pd3dCommandList, int nSubSet)
